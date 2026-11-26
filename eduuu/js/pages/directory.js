@@ -95,7 +95,19 @@ function openDirectoryModal(title, formMarkup) {
         }
     };
     document.addEventListener('keydown', directoryModalKeydownHandler);
-    modal.querySelector('input, select')?.focus();
+    modal.querySelector('input, select, button')?.focus();
+}
+
+function showGeneratedLoginCredentials(role, schoolId, loginId) {
+    openDirectoryModal(`${role} sign-in details`, `
+        <div class="space-y-4 text-sm">
+            <p class="text-slate-600">Share these credentials with the ${role.toLowerCase()} through a secure channel. The personal ID is used as the password.</p>
+            <dl class="space-y-3 rounded-xl bg-slate-50 p-4">
+                <div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Username / school ID</dt><dd class="mt-1 break-all font-mono font-bold text-slate-900">${escapeHTML(schoolId)}</dd></div>
+                <div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Personal ID / password</dt><dd class="mt-1 break-all font-mono font-bold text-slate-900">${escapeHTML(loginId)}</dd></div>
+            </dl>
+            <div class="flex justify-end"><button type="button" onclick="closeDirectoryModal()" class="rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">Done</button></div>
+        </div>`);
 }
 
 // ===================== STUDENT DIRECTORY AND RECORD ACTIONS =====================
@@ -145,8 +157,8 @@ function openStudentAddModal() {
             <label class="grid gap-1 text-sm font-medium text-slate-700">Class<select name="classId" required class="rounded-lg border p-2 font-normal" ${store.classes.length ? '' : 'disabled'}><option value="" selected disabled>${store.classes.length ? 'Select class' : 'Add a class first'}</option>${store.classes.map(classroom => `<option value="${escapeHTML(classroom.id)}">${escapeHTML(classroom.name)} · ${formatNaira(classroom.feeAmount || 0)} tuition</option>`).join('')}</select></label>
             <input name="parent" required placeholder="Parent / guardian" class="rounded-lg border p-2 text-sm">
             <input name="parentEmail" type="email" placeholder="Parent / guardian email (for payment updates)" class="rounded-lg border p-2 text-sm">
-            <input name="email" type="email" placeholder="Student login email (optional)" class="rounded-lg border p-2 text-sm">
-            <input name="password" type="password" minlength="12" placeholder="Student login password (required with email)" class="rounded-lg border p-2 text-sm">
+            <input name="email" type="email" placeholder="Student email (optional)" class="rounded-lg border p-2 text-sm">
+            <p class="text-xs text-slate-500">A personal login ID will be generated for the student.</p>
             <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeDirectoryModal()" class="rounded-lg border px-3 py-2 text-sm text-slate-600 hover:bg-slate-50">Cancel</button><button ${store.classes.length ? '' : 'disabled'} class="rounded-lg bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50">Save student</button></div>
         </form>`);
 }
@@ -169,7 +181,7 @@ function openTeacherAddModal() {
         <form onsubmit="addTeacher(event)" class="grid gap-3">
             <input name="name" required placeholder="Teacher full name" class="rounded-lg border p-2 text-sm">
             <input name="email" type="email" required placeholder="Teacher email" class="rounded-lg border p-2 text-sm">
-            <input name="password" type="password" minlength="12" required placeholder="Initial password (at least 12 characters)" class="rounded-lg border p-2 text-sm">
+            <p class="text-xs text-slate-500">A personal login ID will be generated for the teacher.</p>
             <div class="grid grid-cols-2 gap-2"><input name="subject" required placeholder="Subject" class="rounded-lg border p-2 text-sm"><input name="phone" placeholder="Phone" class="rounded-lg border p-2 text-sm"></div>
             <input name="qualification" placeholder="Qualification" class="rounded-lg border p-2 text-sm">
             <input name="classes" placeholder="Classes (comma separated)" class="rounded-lg border p-2 text-sm">
@@ -231,18 +243,12 @@ async function addStudent(event) {
         return;
     }
     const email = String(values.get('email') || '').trim();
-    const password = String(values.get('password') || '');
-    if (email && password.length < 12) {
-        showToast('A student login password must contain at least 12 characters.', 'error');
-        return;
-    }
     try {
-        await apiRequest('/students', {
+        const result = await apiRequest('/students', {
             method: 'POST',
             body: JSON.stringify({
                 name: String(values.get('name')).trim(),
                 email,
-                password,
                 classId: classroom.id,
                 parent: String(values.get('parent')).trim(),
                 parentEmail: String(values.get('parentEmail')).trim()
@@ -252,6 +258,7 @@ async function addStudent(event) {
         closeDirectoryModal();
         showToast('Student record saved to the school database.', 'success');
         navigateTo('students');
+        showGeneratedLoginCredentials('Student', result.schoolId, result.loginId);
     } catch (error) {
         showToast(error.message, 'error');
     }
@@ -351,12 +358,11 @@ async function addTeacher(event) {
         return;
     }
     try {
-        await apiRequest('/teachers', {
+        const result = await apiRequest('/teachers', {
             method: 'POST',
             body: JSON.stringify({
                 name: String(values.get('name')).trim(),
                 email: String(values.get('email')).trim(),
-                password: String(values.get('password')),
                 subject: String(values.get('subject')).trim(),
                 phone: String(values.get('phone')).trim(),
                 qualification: String(values.get('qualification')).trim(),
@@ -367,6 +373,7 @@ async function addTeacher(event) {
         closeDirectoryModal();
         showToast('Teacher account and staff record created.', 'success');
         navigateTo('teachers');
+        showGeneratedLoginCredentials('Teacher', result.schoolId, result.loginId);
     } catch (error) {
         showToast(error.message, 'error');
     }

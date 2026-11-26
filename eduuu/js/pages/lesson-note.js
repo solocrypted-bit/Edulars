@@ -996,14 +996,12 @@ async function openLessonNoteFile(event) {
             return;
         }
         if (file.type.startsWith('image/')) {
-            const dataUrl = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(String(reader.result || ''));
-                reader.onerror = () => reject(new Error(`The image file "${file.name}" could not be read.`));
-                reader.readAsDataURL(file);
+            const dataUrl = await optimizeUploadedImage(file, {
+                maxDimension: 1600,
+                maxBytes: 300 * 1024
             });
             insertLessonNoteHtml(`<p><img src="${dataUrl}" alt="${escapeLessonNoteHtml(file.name)}" style="max-width:100%;height:auto"></p>`);
-            showToast(`${file.name} added to the lesson plan.`, 'success');
+            showToast(`${file.name} optimized and added to the lesson plan.`, 'success');
             return;
         }
         if (extension === 'doc') {

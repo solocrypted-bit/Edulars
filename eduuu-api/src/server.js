@@ -9,7 +9,9 @@ const { setupSwagger } = require('./config/swagger');
 const authRoutes = require('./routes/auth');
 const dashboardRoutes = require('./routes/dashboard');
 const schoolRoutes = require('./routes/school');
+const superAdminRoutes = require('./routes/super-admin');
 const writeRoutes = require('./routes/write');
+const { migrateLegacySchoolData } = require('./services/migrate-schools');
 
 const app = express();
 const PORT = Number(process.env.PORT || 5000);
@@ -25,6 +27,11 @@ const allowedOrigins = [
 function validateEnvironment() {
   if (!process.env.MONGODB_URI) {
     throw new Error('MONGODB_URI is required. Configure MongoDB Atlas before starting the API.');
+  }
+  if (/mongodb(?:\+srv)?:\/\/[^]*[<>{}]/i.test(process.env.MONGODB_URI)) {
+    throw new Error(
+      'MONGODB_URI still contains placeholder values. Replace it in eduuu-api/.env with your real MongoDB connection string.'
+    );
   }
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
     throw new Error('JWT_SECRET must contain at least 32 characters.');
@@ -54,7 +61,8 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
-app.use('/api/auth/register-admin', express.json({ limit: '2mb' }));
+app.use('/api/settings', express.json({ limit: '2mb' }));
+app.use('/api/academics/lesson-plans', express.json({ limit: '2mb' }));
 app.use(express.json({ limit: '100kb' }));
 app.use(morgan(isProduction ? 'combined' : 'dev'));
 
@@ -94,6 +102,7 @@ app.get('/api/health', readinessResponse);
 app.get('/api/health/ready', readinessResponse);
 
 app.use('/api/auth', authRoutes);
+app.use('/api/super-admin', superAdminRoutes);
 app.use('/api', dashboardRoutes);
 app.use('/api', schoolRoutes);
 app.use('/api', writeRoutes);
@@ -108,6 +117,9 @@ app.use((error, req, res, next) => {
     return next(error);
   }
 
+  if (error.type === 'entity.too.large') {
+    return res.status(413).json({ message: 'Request body is too large.' });
+  }
   if (error.name === 'ValidationError' || error.name === 'CastError' || error.type === 'entity.parse.failed') {
     return res.status(400).json({ message: 'Invalid request data' });
   }
@@ -147,6 +159,7 @@ async function shutdown(signal) {
 async function start() {
   validateEnvironment();
   await connectDatabase();
+  await migrateLegacySchoolData();
   server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`EDULARS API listening on port ${PORT}`);
   });

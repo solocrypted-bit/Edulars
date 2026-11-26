@@ -40,31 +40,47 @@ The frontend defaults to the local API when opened from `localhost` or
 Add the deployed frontend's exact origin to the backend's `FRONTEND_URL`
 setting. Do not include a path or trailing slash.
 
-## Welcome, sign-in, and first administrator
+### Deploy the static frontend
 
-The welcome screen leads to sign-in or first-time school registration. Before
-an administrator exists, the registration form collects the administrator's
-name, email, password, school name, and optional school logo. The API sends an
-email verification link; after verification, the account can sign in to the
-administrator dashboard. The verified school name and uploaded logo appear on
-the sign-in page.
+The `eduuu/` folder is the complete static frontend; it has no build step or
+server-side runtime. Deploy that folder to a static host and serve `main.html`
+as the site entry point. Keep the `components/` and `js/` folders at their
+existing relative paths. The API remains a separate service for sign-in and
+school data. Set `window.EDULARS_API_URL` before `js/data.js` loads when using
+a different API host, and add the static site's exact origin to the API's
+`FRONTEND_URL`. Do not put backend secrets in the static frontend.
 
-Admin registration is a one-time bootstrap: once an active administrator
-exists, public administrator registration is closed. Configure the backend's
-SMTP variables and `PUBLIC_FRONTEND_URL` before using signup. Until email
-delivery is configured, the API reports that verification is unavailable;
-signup does not create an account or display a local verification link.
+## Welcome, sign-in, and school registration
 
-Administrators can create classes and teacher accounts in the frontend.
-Student records can also be created there; providing a student email and a
-password of at least 12 characters creates a student login. Passwords are
-hashed by the API before MongoDB storage. The existing `seed:admin` command
-remains an alternative for trusted, non-interactive initial setup; if used,
-public admin signup is already closed.
+The welcome screen leads to sign-in. Administrators use their email, school
+ID, administrator ID, and password. Teachers, students, and parents use their
+school ID as the username and the personal login ID provided by the school
+administrator as the password.
+
+The developer-only console is available at `/super-admin.html`. It requires
+the backend's privately configured `SUPER_ADMIN_EMAIL` and
+`SUPER_ADMIN_PASSWORD_HASH`. Only a signed-in super-admin can register a
+school administrator. The console generates the school ID and administrator
+ID, marks the school and administrator verified and active, and provides
+school suspension, administrator activation/deactivation, and password reset.
+The URL is not secret; access is enforced by the API.
+
+Administrators can create classes, teacher accounts, and student records in
+the frontend. Teacher and student accounts receive generated personal login
+IDs, shown once after account creation. The API stores only password hashes.
+The admin can choose the school's primary color under Settings; it is shared
+with teachers and other users who sign in with that school's ID.
+The admin can also upload a PNG, JPEG, or WebP school logo up to 10 MB in
+source size. It is resized and compressed in the browser to 1 MB or less before
+saving. The school name and logo then appear in the navigation; the school name
+appears in the lesson-note heading.
+Images added to lesson notes are also resized and compressed; animated GIFs
+retain their animation and must be no larger than 300 KB.
 
 Parent accounts can be created by an authenticated administrator through
-`POST /api/users` with role `parent`. Set the student's parent email to that
-account's email to link the parent to the student record.
+`POST /api/users` with role `parent`; the generated personal login ID is
+returned once. Set the student's parent email to that account's email to link
+the parent to the student record.
 
 ## Frontend features and persistence
 

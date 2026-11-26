@@ -7,6 +7,8 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "check": "node scripts/check.js",
+    "test:tenancy": "node scripts/test-tenant-isolation.js",
+    "test:school-theme": "node scripts/test-school-theme.js",
     "seed:admin": "node scripts/seed-admin.js",
     "seed:demo": "node scripts/seed-demo.js"
   },
@@ -23,11 +25,12 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.19.1",
     "morgan": "^1.10.0",
-    "nodemailer": "^10.2.1",
     "swagger-jsdoc": "^6.3.0",
     "swagger-ui-express": "^5.0.0"
   },
   "devDependencies": {
+    "mongodb-memory-server": "^11.3.0",
+    "mongodb-memory-server-global": "^11.3.0",
     "nodemon": "^3.1.4"
   }
 }

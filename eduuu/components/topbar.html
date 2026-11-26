@@ -2,8 +2,8 @@
     <div class="flex items-center gap-3">
         <button onclick="toggleSidebar()" class="rounded-lg p-2 hover:bg-slate-100 lg:hidden" aria-label="Toggle sidebar"><i class="fas fa-bars text-slate-600"></i></button>
         <div class="flex items-center gap-2">
-            <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-600"><i class="fas fa-graduation-cap text-sm text-white"></i></div>
-            <span class="hidden text-lg font-bold text-slate-800 sm:block">EDU<span class="text-primary-600">LARS</span></span>
+            <div id="schoolBrandMark" class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-600"><img id="schoolBrandLogo" class="hidden h-full w-full object-cover object-center" alt=""><i id="schoolBrandPlaceholder" class="fas fa-graduation-cap text-sm text-white" aria-hidden="true"></i></div>
+            <span id="schoolBrandName" class="hidden max-w-[50vw] truncate text-lg font-bold text-slate-800 sm:block">EDULARS</span>
         </div>
     </div>
     <div class="flex items-center gap-1 sm:gap-2">

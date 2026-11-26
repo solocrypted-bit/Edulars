@@ -129,17 +129,80 @@ async function postAnnouncement(event) {
 }
 
 // ===================== SCHOOL SETTINGS =====================
+let pendingSchoolLogoData = '';
+let schoolLogoOptimizationRequest = 0;
+
 function renderSettings() {
     const settings = store.settings;
+    pendingSchoolLogoData = settings.schoolLogoData || '';
     return `
     <div class="space-y-6">
         <div><h1 class="text-2xl font-bold text-slate-800">School Settings</h1><p class="text-slate-500">Manage school details and notification preferences.</p></div>
         <form onsubmit="saveSchoolSettings(event)" class="space-y-5">
             <section class="divide-y divide-slate-100 rounded-xl border border-slate-100 bg-white shadow-sm"><h2 class="border-b border-slate-100 px-5 py-4 font-semibold text-slate-800">General</h2><label class="flex flex-wrap items-center justify-between gap-3 p-4 text-sm"><span><strong class="block text-slate-700">School name</strong><span class="text-xs text-slate-400">Shown on school pages and notices</span></span><input name="schoolName" required value="${escapeHTML(settings.schoolName)}" class="w-full max-w-sm rounded-lg border px-3 py-2"></label><label class="flex flex-wrap items-center justify-between gap-3 p-4 text-sm"><span><strong class="block text-slate-700">Academic year</strong><span class="text-xs text-slate-400">Current school session</span></span><input name="academicYear" required value="${escapeHTML(settings.academicYear)}" class="w-full max-w-sm rounded-lg border px-3 py-2"></label></section>
+            <section class="divide-y divide-slate-100 rounded-xl border border-slate-100 bg-white shadow-sm"><h2 class="border-b border-slate-100 px-5 py-4 font-semibold text-slate-800">School color</h2><label class="flex flex-wrap items-center justify-between gap-3 p-4 text-sm"><span><strong class="block text-slate-700">Primary color</strong><span class="text-xs text-slate-400">Used throughout this school's administrator and teacher workspace</span></span><span class="flex items-center gap-3"><input id="schoolPrimaryColor" name="primaryColor" type="color" value="${escapeHTML(settings.primaryColor || '#16a34a')}" oninput="previewSchoolColor(this.value)" class="h-10 w-14 cursor-pointer rounded border border-slate-200 bg-white p-1"><output id="schoolPrimaryColorValue" for="schoolPrimaryColor" class="font-mono text-xs text-slate-600">${escapeHTML(settings.primaryColor || '#16a34a')}</output></span></label></section>
+            <section class="divide-y divide-slate-100 rounded-xl border border-slate-100 bg-white shadow-sm"><h2 class="border-b border-slate-100 px-5 py-4 font-semibold text-slate-800">School logo</h2><div class="flex flex-wrap items-center gap-4 p-4"><div class="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50"><img id="schoolLogoPreview" class="${pendingSchoolLogoData ? '' : 'hidden'} h-full w-full object-contain" src="${pendingSchoolLogoData}" alt="School logo preview"><i id="schoolLogoPreviewPlaceholder" class="${pendingSchoolLogoData ? 'hidden' : ''} fas fa-image text-2xl text-slate-400" aria-hidden="true"></i></div><div class="min-w-[220px] flex-1"><label for="schoolLogoUpload" class="mb-1 block text-sm font-semibold text-slate-700">Upload logo</label><input id="schoolLogoUpload" type="file" accept="image/png,image/jpeg,image/webp" onchange="handleSchoolLogoChange(event)" class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-primary-50 file:px-3 file:py-2 file:font-semibold file:text-primary-700 hover:file:bg-primary-100"><p class="mt-1 text-xs text-slate-400">PNG, JPEG, or WebP; up to 10 MB before optimization and 1 MB after. The optimized logo is saved for your school.</p></div><button type="button" onclick="removeSchoolLogo()" class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">Remove logo</button></div></section>
             <section class="divide-y divide-slate-100 rounded-xl border border-slate-100 bg-white shadow-sm"><h2 class="border-b border-slate-100 px-5 py-4 font-semibold text-slate-800">Preferences</h2>${[['emailNotifications','Email notifications','Receive updates about school activity'],['smsNotifications','SMS notifications','Enable urgent text-message alerts'],['onlinePayments','Online payments','Allow fee payments to be recorded'],['lateFeePenalty','Late fee reminders','Show late-fee reminders for overdue balances']].map(([key,label,description]) => `<label class="flex items-center justify-between gap-4 p-4"><span><strong class="block text-sm text-slate-700">${label}</strong><span class="text-xs text-slate-400">${description}</span></span><input name="${key}" type="checkbox" ${settings[key] ? 'checked' : ''} class="h-4 w-4 accent-primary-600"></label>`).join('')}</section>
             <div class="flex justify-end"><button class="rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white hover:bg-primary-700">Save settings</button></div>
         </form>
     </div>`;
+}
+
+function setSchoolLogoPreview(dataUrl) {
+    const preview = document.getElementById('schoolLogoPreview');
+    const placeholder = document.getElementById('schoolLogoPreviewPlaceholder');
+    if (dataUrl) {
+        preview.src = dataUrl;
+        preview.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+    } else {
+        preview.removeAttribute('src');
+        preview.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+    }
+}
+
+async function handleSchoolLogoChange(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+        event.target.value = '';
+        showToast('Choose a PNG, JPEG, or WebP logo.', 'error');
+        return;
+    }
+    const requestId = ++schoolLogoOptimizationRequest;
+    const upload = event.currentTarget;
+    upload.disabled = true;
+    try {
+        const optimizedLogo = await optimizeUploadedImage(file, {
+            maxDimension: 512,
+            maxBytes: 1024 * 1024
+        });
+        if (requestId !== schoolLogoOptimizationRequest) return;
+        pendingSchoolLogoData = optimizedLogo;
+        setSchoolLogoPreview(pendingSchoolLogoData);
+        upload.value = '';
+    } catch (error) {
+        if (requestId === schoolLogoOptimizationRequest) {
+            upload.value = '';
+            showToast(`School logo could not be optimized: ${error.message}`, 'error');
+        }
+    } finally {
+        upload.disabled = false;
+    }
+}
+
+function removeSchoolLogo() {
+    schoolLogoOptimizationRequest += 1;
+    pendingSchoolLogoData = '';
+    const upload = document.getElementById('schoolLogoUpload');
+    if (upload) upload.value = '';
+    setSchoolLogoPreview('');
+}
+
+function previewSchoolColor(color) {
+    document.getElementById('schoolPrimaryColorValue').value = color;
+    applySchoolTheme(color);
 }
 
 async function saveSchoolSettings(event) {
@@ -148,7 +211,9 @@ async function saveSchoolSettings(event) {
     const values = new FormData(form);
     const settings = {
         schoolName: String(values.get('schoolName')).trim(),
-        academicYear: String(values.get('academicYear')).trim()
+        academicYear: String(values.get('academicYear')).trim(),
+        primaryColor: String(values.get('primaryColor')),
+        schoolLogoData: pendingSchoolLogoData
     };
     for (const key of ['emailNotifications', 'smsNotifications', 'onlinePayments', 'lateFeePenalty']) {
         settings[key] = form.elements[key].checked;
@@ -159,6 +224,7 @@ async function saveSchoolSettings(event) {
         showToast('School settings saved.', 'success');
         navigateTo('settings');
     } catch (error) {
+        applySchoolTheme(store.settings.primaryColor);
         showToast(error.message, 'error');
     }
 }

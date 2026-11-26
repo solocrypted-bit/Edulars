@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
+const tenantPlugin = require('./tenant-plugin');
 
 const { Schema } = mongoose;
+const tenantExcludedModels = new Set(['AdminRegistration', 'School']);
 
 function createModel(name, fields, options = {}) {
   const schema = new Schema(fields, {
@@ -8,6 +10,9 @@ function createModel(name, fields, options = {}) {
     strict: 'throw',
     ...options
   });
+  if (!tenantExcludedModels.has(name)) {
+    schema.plugin(tenantPlugin);
+  }
 
   return mongoose.models[name] || mongoose.model(name, schema);
 }
@@ -17,14 +22,20 @@ const User = createModel('User', {
   name: { type: String, required: true, trim: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
   passwordHash: { type: String, required: true, select: false },
+  loginIdHash: { type: String, select: false },
   role: { type: String, required: true, enum: ['admin', 'teacher', 'student', 'parent'] },
   status: { type: String, enum: ['active', 'inactive'], default: 'active' },
+  authVersion: { type: Number, default: 0 },
   emailVerified: { type: Boolean, default: true }
 });
+User.schema.index(
+  { schoolId: 1, loginIdHash: 1 },
+  { unique: true, partialFilterExpression: { loginIdHash: { $type: 'string' } } }
+);
 
 const AdminRegistration = createModel('AdminRegistration', {
-  key: { type: String, required: true, unique: true, default: 'initial-admin' },
   id: { type: String, required: true, unique: true, index: true },
+  schoolId: { type: String, required: true, index: true },
   name: { type: String, required: true, trim: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   passwordHash: { type: String, required: true, select: false },
@@ -32,6 +43,22 @@ const AdminRegistration = createModel('AdminRegistration', {
   schoolLogoData: { type: String, default: '', maxlength: 1400000 },
   verificationTokenHash: { type: String, required: true, unique: true, select: false },
   expiresAt: { type: Date, required: true, index: { expires: 0 } }
+});
+
+const School = createModel('School', {
+  id: { type: String, required: true, unique: true, index: true },
+  schoolName: { type: String, required: true, trim: true },
+  schoolLogoData: { type: String, default: '', maxlength: 1400000 },
+  status: {
+    type: String,
+    enum: ['pending_email_verification', 'active', 'suspended'],
+    required: true
+  },
+  adminName: { type: String, default: '' },
+  adminEmail: { type: String, default: '', lowercase: true, trim: true },
+  ownerAdminId: { type: String, default: null, index: true },
+  legacy: { type: Boolean, default: false },
+  pendingExpiresAt: { type: Date, default: null }
 });
 
 const Student = createModel('Student', {
@@ -63,7 +90,7 @@ const Teacher = createModel('Teacher', {
 
 const ClassRecord = createModel('ClassRecord', {
   id: { type: String, required: true, unique: true, index: true },
-  name: { type: String, required: true, unique: true, trim: true },
+  name: { type: String, required: true, trim: true },
   grade: { type: String, default: '' },
   room: { type: String, default: '' },
   formTeacher: { type: String, default: '' },
@@ -73,6 +100,7 @@ const ClassRecord = createModel('ClassRecord', {
   students: { type: Number, min: 0, default: 0 },
   section: { type: String, default: '' }
 });
+ClassRecord.schema.index({ schoolId: 1, name: 1 }, { unique: true });
 
 const Grade = createModel('Grade', {
   id: { type: String, required: true, unique: true, index: true },
@@ -137,7 +165,10 @@ const AssignmentSubmission = createModel('AssignmentSubmission', {
   submittedAt: { type: Date, required: true, default: Date.now },
   status: { type: String, enum: ['submitted', 'reviewed'], default: 'submitted' }
 });
-AssignmentSubmission.schema.index({ assignmentId: 1, studentId: 1 }, { unique: true });
+AssignmentSubmission.schema.index(
+  { schoolId: 1, assignmentId: 1, studentId: 1 },
+  { unique: true }
+);
 
 const FeeRecord = createModel('FeeRecord', {
   id: { type: String, required: true, unique: true, index: true },
@@ -190,7 +221,10 @@ const Invoice = createModel('Invoice', {
   paymentIds: { type: [String], default: [] },
   emailStatus: { type: String, enum: ['unconfigured', 'missing'], required: true }
 });
-Invoice.schema.index({ studentId: 1, snapshotKey: 1 }, { unique: true });
+Invoice.schema.index(
+  { schoolId: 1, studentId: 1, snapshotKey: 1 },
+  { unique: true }
+);
 
 const Announcement = createModel('Announcement', {
   id: { type: String, required: true, unique: true, index: true },
@@ -244,9 +278,10 @@ const Message = createModel('Message', {
 });
 
 const SchoolSettings = createModel('SchoolSettings', {
-  key: { type: String, required: true, unique: true, default: 'global' },
+  key: { type: String, required: true, default: 'global' },
   schoolName: { type: String, required: true },
   schoolLogoData: { type: String, default: '', maxlength: 1400000 },
+  primaryColor: { type: String, default: '#16a34a', match: /^#[0-9A-Fa-f]{6}$/ },
   academicYear: { type: String, required: true },
   term: { type: String, required: true },
   language: { type: String, required: true },
@@ -256,6 +291,7 @@ const SchoolSettings = createModel('SchoolSettings', {
   onlinePayments: { type: Boolean, default: false },
   lateFeePenalty: { type: Boolean, default: false }
 });
+SchoolSettings.schema.index({ schoolId: 1, key: 1 }, { unique: true });
 
 const Report = createModel('Report', {
   id: { type: String, required: true, unique: true, index: true },
@@ -267,6 +303,7 @@ const Report = createModel('Report', {
 module.exports = {
   User,
   AdminRegistration,
+  School,
   Student,
   Teacher,
   ClassRecord,

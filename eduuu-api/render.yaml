@@ -14,5 +14,9 @@ services:
         sync: false
       - key: FRONTEND_URL
         sync: false
+      - key: SUPER_ADMIN_EMAIL
+        sync: false
+      - key: SUPER_ADMIN_PASSWORD_HASH
+        sync: false
       - key: API_PUBLIC_URL
         sync: false

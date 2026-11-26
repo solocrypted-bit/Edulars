@@ -112,6 +112,31 @@ function initializeAdminEnrollmentChart() {
     });
 }
 
+async function refreshAdminDashboard(button) {
+    if (store.currentRole !== 'admin') {
+        showToast('Only administrators can refresh the admin dashboard.', 'error');
+        return;
+    }
+
+    const originalContent = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = '<i class="fas fa-sync-alt fa-spin mr-2" aria-hidden="true"></i>Refreshing';
+
+    try {
+        await loadStoreData();
+        renderActivityPanels();
+        navigateTo('dashboard');
+        showToast('Dashboard data refreshed.', 'success');
+    } catch (error) {
+        showToast(error.message, 'error');
+    } finally {
+        if (button.isConnected) {
+            button.disabled = false;
+            button.innerHTML = originalContent;
+        }
+    }
+}
+
 // ===================== ROLE-SPECIFIC DASHBOARDS =====================
 function renderDashboard() {
     const role = store.currentRole;
@@ -123,9 +148,16 @@ function renderDashboard() {
         const enrollmentHistory = getAdminEnrollmentHistory();
         return `
         <div class="space-y-6">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div><h1 class="text-2xl font-bold text-slate-800">EDULARS Admin Dashboard</h1><p class="text-slate-500">Welcome back, ${store.currentUser.name} (Administrator)</p></div>
-                <button onclick="navigateTo('announcements')" class="rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700"><i class="fas fa-bullhorn mr-2"></i>Post an update</button>
+            <div class="flex flex-col items-start justify-between gap-4 rounded-2xl bg-gradient-to-r from-primary-700 to-primary-900 p-6 text-white shadow-lg sm:flex-row sm:items-center sm:p-8">
+                <div>
+                    <span class="rounded-full bg-white/20 px-3 py-1 text-xs font-semibold uppercase tracking-wider">Administrator Portal</span>
+                    <h1 class="mt-2 text-3xl font-extrabold">Welcome back, ${escapeHTML(store.currentUser.name)}!</h1>
+                    <p class="mt-1 text-sm text-white/80">Manage your school, staff, students, and updates.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="navigateTo('announcements')" class="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-primary-800 shadow transition hover:bg-primary-50"><i class="fas fa-bullhorn mr-2" aria-hidden="true"></i>Post an update</button>
+                    <button type="button" onclick="refreshAdminDashboard(this)" class="rounded-xl border border-white/30 bg-white/15 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/25"><i class="fas fa-sync-alt mr-2" aria-hidden="true"></i>Refresh</button>
+                </div>
             </div>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
                 <button onclick="navigateTo('students')" class="rounded-xl border border-slate-100 bg-white p-5 text-left shadow-sm hover:border-primary-200">

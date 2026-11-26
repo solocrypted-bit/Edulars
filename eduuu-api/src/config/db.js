@@ -17,9 +17,26 @@ async function connectDatabase() {
     throw new Error('MONGODB_URI must be configured before the API can start.');
   }
 
-  await mongoose.connect(uri, {
-    serverSelectionTimeoutMS: 10000
-  });
+  try {
+    await mongoose.connect(uri, {
+      serverSelectionTimeoutMS: 10000,
+      authSource: 'admin',
+      dbName: 'edulars'
+    });
+  } catch (error) {
+    if (['EBADNAME', 'ENOTFOUND', 'ECONNREFUSED', 'ETIMEOUT'].includes(error.code)) {
+      throw new Error(
+        'MongoDB host could not be resolved. The configured public DNS servers could not connect to the Atlas cluster; check MONGODB_URI, internet access, firewall/VPN settings, and DNS_SERVERS in eduuu-api/.env.'
+      );
+    }
+    if (error.code === 8000 || error.codeName === 'AtlasError' ||
+        /authentication failed|bad auth/i.test(error.message || '')) {
+      throw new Error(
+        'MongoDB authentication failed. In eduuu-api/.env, verify the Atlas database username and database-user password, URL-encode special characters, and allow the current IP in Atlas Network Access.'
+      );
+    }
+    throw error;
+  }
 
   console.log('Connected to MongoDB');
 }

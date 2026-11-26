@@ -26,6 +26,7 @@ const store = {
     settings: {
         schoolName: '',
         schoolLogoData: '',
+        primaryColor: '#16a34a',
         academicYear: '',
         emailNotifications: false,
         smsNotifications: false,
@@ -38,6 +39,58 @@ const isLocalFrontend = ['localhost', '127.0.0.1'].includes(window.location.host
 const API_BASE_URL = window.EDULARS_API_URL
     || (isLocalFrontend ? 'http://localhost:5000/api' : 'https://edulars-api.onrender.com/api');
 const API_TOKEN_KEY = 'edulars.accessToken';
+
+function getSchoolColorPalette(color) {
+    if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) {
+        color = '#16a34a';
+    }
+    const base = color.slice(1).match(/.{2}/g).map(channel => parseInt(channel, 16));
+    const mix = (target, amount) => base.map(channel => Math.round(channel * (1 - amount) + target * amount));
+    const shades = {
+        50: mix(255, 0.95),
+        100: mix(255, 0.85),
+        200: mix(255, 0.68),
+        300: mix(255, 0.48),
+        400: mix(255, 0.25),
+        500: mix(255, 0.1),
+        600: base,
+        700: mix(0, 0.14),
+        800: mix(0, 0.27),
+        900: mix(0, 0.4)
+    };
+    return Object.fromEntries(Object.entries(shades).map(([shade, channels]) => [
+        shade,
+        channels.join(' ')
+    ]));
+}
+
+function applySchoolTheme(color = store.settings.primaryColor) {
+    const palette = getSchoolColorPalette(color);
+    for (const [shade, rgb] of Object.entries(palette)) {
+        document.documentElement.style.setProperty(`--school-primary-${shade}`, rgb);
+    }
+}
+
+function applySchoolBranding() {
+    const name = store.settings.schoolName.trim() || 'EDULARS';
+    const nameElement = document.getElementById('schoolBrandName');
+    const logo = document.getElementById('schoolBrandLogo');
+    const placeholder = document.getElementById('schoolBrandPlaceholder');
+    if (!nameElement || !logo || !placeholder) return;
+
+    nameElement.textContent = name;
+    if (store.settings.schoolLogoData) {
+        logo.src = store.settings.schoolLogoData;
+        logo.alt = `${name} logo`;
+        logo.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+    } else {
+        logo.removeAttribute('src');
+        logo.alt = '';
+        logo.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+    }
+}
 
 async function apiRequest(path, options = {}) {
     const headers = new Headers(options.headers || {});
@@ -159,6 +212,9 @@ async function loadStoreData() {
     }
     store.messages = (records.messages || []).map(item => ({ ...item, from: item.sender, to: item.recipientUserId }));
     store.settings = { ...store.settings, ...(records.settings || {}) };
+    store.settings.primaryColor = store.settings.primaryColor || '#16a34a';
+    applySchoolTheme(store.settings.primaryColor);
+    applySchoolBranding();
     store.fees = (records.fees || []).map(item => ({
         ...item,
         type: item.type || item.term,

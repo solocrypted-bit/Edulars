@@ -3,6 +3,8 @@ const bcrypt = require('bcryptjs');
 const express = require('express');
 const { authenticate, authorize, asyncHandler } = require('../middleware/auth');
 const { mongoose } = require('../config/db');
+const { validateSchoolLogo } = require('../services/school-logo');
+const { createLoginId, hashLoginId } = require('../services/login-credentials');
 const {
   User,
   Student,
@@ -37,20 +39,19 @@ const {
  *         application/json:
  *           schema:
  *             type: object
- *             required: [name, email, password, role]
+ *             required: [name, email, role]
  *             properties:
  *               name: { type: string }
  *               email: { type: string, format: email }
- *               password: { type: string, minLength: 12 }
- *               role: { type: string, enum: [admin, teacher, student, parent] }
+ *               role: { type: string, enum: [teacher, student, parent] }
  *     responses:
- *       201: { description: Account created with a hashed password }
+ *       201: { description: Account created; the one-time personal login ID is returned }
  *       400: { description: Invalid account fields }
  *       409: { description: Email is already registered }
  * /api/students:
  *   post:
  *     tags: [Directory]
- *     summary: Create a student and optionally a login account
+ *     summary: Create a student and a login account
  *     security: [{ bearerAuth: [] }]
  *     requestBody:
  *       required: true
@@ -65,9 +66,8 @@ const {
  *               parent: { type: string }
  *               parentEmail: { type: string, format: email }
  *               email: { type: string, format: email }
- *               password: { type: string, minLength: 12 }
  *     responses:
- *       201: { description: Student created }
+ *       201: { description: Student created with a generated personal login ID }
  *       400: { description: Invalid student fields }
  * /api/students/{id}:
  *   put:
@@ -101,15 +101,14 @@ const {
  *         application/json:
  *           schema:
  *             type: object
- *             required: [name, email, password, subject, classNames]
+ *             required: [name, email, subject, classNames]
  *             properties:
  *               name: { type: string }
  *               email: { type: string, format: email }
- *               password: { type: string, minLength: 12 }
  *               subject: { type: string }
  *               classNames: { type: array, items: { type: string } }
  *     responses:
- *       201: { description: Teacher and account created }
+ *       201: { description: Teacher and account created with a generated personal login ID }
  * /api/teachers/{id}:
  *   put:
  *     tags: [Directory]
@@ -343,7 +342,7 @@ const {
  *       required: true
  *       content:
  *         application/json:
- *           schema: { type: object, required: [schoolName, academicYear], properties: { schoolName: { type: string }, academicYear: { type: string }, emailNotifications: { type: boolean }, smsNotifications: { type: boolean }, onlinePayments: { type: boolean }, lateFeePenalty: { type: boolean } } }
+ *           schema: { type: object, required: [schoolName, academicYear], properties: { schoolName: { type: string }, academicYear: { type: string }, schoolLogoData: { type: string, description: "Optional PNG, JPEG, or WebP data URL, maximum 1 MB" }, emailNotifications: { type: boolean }, smsNotifications: { type: boolean }, onlinePayments: { type: boolean }, lateFeePenalty: { type: boolean } } }
  *     responses:
  *       200: { description: Settings updated }
  */
@@ -374,20 +373,21 @@ async function findClassOrFail(classId) {
 }
 
 router.post('/users', authenticate, authorize(['admin']), asyncHandler(async (req, res) => {
-  const { name, email, password, role } = req.body || {};
+  const { name, email, role } = req.body || {};
   if (
     typeof name !== 'string' || !name.trim() ||
-    typeof email !== 'string' || !email.trim() ||
-    typeof password !== 'string' || password.length < 12 ||
-    !['admin', 'teacher', 'student', 'parent'].includes(role)
+    typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.length > 254 ||
+    !['teacher', 'student', 'parent'].includes(role)
   ) {
-    throw badRequest('Name, email, a password of at least 12 characters, and a valid role are required');
+    throw badRequest('Name, email, and a teacher, student, or parent role are required');
   }
+  const loginId = createLoginId();
   const user = await User.create({
     id: randomUUID(),
     name: name.trim(),
     email: email.trim().toLowerCase(),
-    passwordHash: await bcrypt.hash(password, 12),
+    passwordHash: await bcrypt.hash(loginId, 12),
+    loginIdHash: hashLoginId(req.user.schoolId, loginId),
     role,
     status: 'active'
   });
@@ -396,26 +396,27 @@ router.post('/users', authenticate, authorize(['admin']), asyncHandler(async (re
       id: user.id,
       name: user.name,
       email: user.email,
-      role: user.role
-    }
+      role: user.role,
+      schoolId: user.schoolId
+    },
+    loginId
   });
 }));
 
 router.post('/students', authenticate, authorize(['admin']), asyncHandler(async (req, res) => {
-  const { name, classId, parent, parentEmail, email, password } = req.body || {};
+  const { name, classId, parent, parentEmail, email } = req.body || {};
   if (typeof name !== 'string' || !name.trim() || typeof classId !== 'string') {
     throw badRequest('Student name and classId are required');
   }
   const classroom = await findClassOrFail(classId);
-  let userId = null;
-  let passwordHash = null;
-  if (email || password) {
-    if (typeof email !== 'string' || typeof password !== 'string' || password.length < 12) {
-      throw badRequest('Student login requires an email and a password of at least 12 characters');
-    }
-    userId = randomUUID();
-    passwordHash = await bcrypt.hash(password, 12);
+  if (email && (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.length > 254)) {
+    throw badRequest('Student email must be valid when provided');
   }
+  const loginId = createLoginId();
+  const userId = randomUUID();
+  const accountEmail = email
+    ? email.trim().toLowerCase()
+    : `student-${loginId.toLowerCase()}@login.edulars.invalid`;
   const parentUser = typeof parentEmail === 'string' && parentEmail.trim()
     ? await User.findOne({ email: parentEmail.trim().toLowerCase(), role: 'parent' }).lean()
     : null;
@@ -423,17 +424,18 @@ router.post('/students', authenticate, authorize(['admin']), asyncHandler(async 
   let student;
   try {
     await session.withTransaction(async () => {
-      if (userId) {
-        await User.create([{
-          id: userId,
-          name: name.trim(),
-          email: email.trim().toLowerCase(),
-          passwordHash,
-          role: 'student'
-        }], { session });
-      }
+      await User.create([{
+        id: userId,
+        schoolId: req.user.schoolId,
+        name: name.trim(),
+        email: accountEmail,
+        passwordHash: await bcrypt.hash(loginId, 12),
+        loginIdHash: hashLoginId(req.user.schoolId, loginId),
+        role: 'student'
+      }], { session });
       const created = await Student.create([{
         id: randomUUID(),
+        schoolId: req.user.schoolId,
         userId,
         parentUserId: parentUser ? parentUser.id : null,
         name: name.trim(),
@@ -463,7 +465,11 @@ router.post('/students', authenticate, authorize(['admin']), asyncHandler(async 
   } finally {
     await session.endSession();
   }
-  return res.status(201).json({ student: clean(student.toObject()) });
+  return res.status(201).json({
+    student: clean(student.toObject()),
+    schoolId: req.user.schoolId,
+    loginId
+  });
 }));
 
 router.put('/students/:id', authenticate, authorize(['admin']), asyncHandler(async (req, res) => {
@@ -533,15 +539,14 @@ router.delete('/students/:id', authenticate, authorize(['admin']), asyncHandler(
 }));
 
 router.post('/teachers', authenticate, authorize(['admin']), asyncHandler(async (req, res) => {
-  const { name, email, password, subject, phone, qualification, classNames = [] } = req.body || {};
+  const { name, email, subject, phone, qualification, classNames = [] } = req.body || {};
   if (
     typeof name !== 'string' || !name.trim() ||
-    typeof email !== 'string' || !email.trim() ||
-    typeof password !== 'string' || password.length < 12 ||
+    typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.length > 254 ||
     typeof subject !== 'string' || !subject.trim() ||
     !Array.isArray(classNames) || !classNames.every(item => typeof item === 'string')
   ) {
-    throw badRequest('Name, email, subject, classNames, and a password of at least 12 characters are required');
+    throw badRequest('Name, email, subject, and valid classNames are required');
   }
   const classes = classNames.length ? await ClassRecord.find({ name: { $in: classNames } }).lean() : [];
   if (classes.length !== new Set(classNames).size) throw badRequest('One or more selected classes do not exist');
@@ -550,17 +555,21 @@ router.post('/teachers', authenticate, authorize(['admin']), asyncHandler(async 
   }
   const session = await mongoose.startSession();
   let teacher;
+  const loginId = createLoginId();
   try {
     await session.withTransaction(async () => {
       const user = await User.create([{
         id: randomUUID(),
+        schoolId: req.user.schoolId,
         name: name.trim(),
         email: email.trim().toLowerCase(),
-        passwordHash: await bcrypt.hash(password, 12),
+        passwordHash: await bcrypt.hash(loginId, 12),
+        loginIdHash: hashLoginId(req.user.schoolId, loginId),
         role: 'teacher'
       }], { session });
       const created = await Teacher.create([{
         id: randomUUID(),
+        schoolId: req.user.schoolId,
         userId: user[0].id,
         name: name.trim(),
         email: email.trim().toLowerCase(),
@@ -579,7 +588,7 @@ router.post('/teachers', authenticate, authorize(['admin']), asyncHandler(async 
   } finally {
     await session.endSession();
   }
-  return res.status(201).json({ teacher });
+  return res.status(201).json({ teacher, schoolId: req.user.schoolId, loginId });
 }));
 
 router.put('/teachers/:id', authenticate, authorize(['admin']), asyncHandler(async (req, res) => {
@@ -974,7 +983,7 @@ router.post('/school-life/announcements', authenticate, authorize(['admin', 'tea
 }));
 
 router.put('/settings', authenticate, authorize(['admin']), asyncHandler(async (req, res) => {
-  const allowed = ['schoolName', 'academicYear', 'term', 'language', 'timezone', 'emailNotifications', 'smsNotifications', 'onlinePayments', 'lateFeePenalty'];
+  const allowed = ['schoolName', 'academicYear', 'term', 'language', 'timezone', 'emailNotifications', 'smsNotifications', 'onlinePayments', 'lateFeePenalty', 'primaryColor', 'schoolLogoData'];
   const values = {};
   for (const key of allowed) {
     if (Object.hasOwn(req.body || {}, key)) values[key] = req.body[key];
@@ -982,6 +991,13 @@ router.put('/settings', authenticate, authorize(['admin']), asyncHandler(async (
   if (typeof values.schoolName !== 'string' || !values.schoolName.trim() ||
       typeof values.academicYear !== 'string' || !values.academicYear.trim()) {
     throw badRequest('School name and academic year are required');
+  }
+  if (Object.hasOwn(values, 'primaryColor') &&
+      (typeof values.primaryColor !== 'string' || !/^#[0-9A-Fa-f]{6}$/.test(values.primaryColor))) {
+    throw badRequest('School primary color must be a six-digit hexadecimal color.');
+  }
+  if (Object.hasOwn(values, 'schoolLogoData')) {
+    values.schoolLogoData = validateSchoolLogo(values.schoolLogoData);
   }
   const previous = await SchoolSettings.findOne({ key: 'global' }).select('term language timezone').lean();
   const settings = await SchoolSettings.findOneAndUpdate(

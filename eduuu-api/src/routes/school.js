@@ -512,7 +512,7 @@ router.get('/school-life/messages', authenticate, authorize(['admin', 'teacher',
  *         description: School settings
  */
 router.get('/settings', authenticate, authorize(['admin', 'teacher', 'student', 'parent']), asyncHandler(async (req, res) => {
-  const settings = await SchoolSettings.findOne({ key: 'global' }).select('-schoolLogoData').lean();
+  const settings = await SchoolSettings.findOne({ key: 'global' }).lean();
   if (!settings) {
     return res.json({});
   }

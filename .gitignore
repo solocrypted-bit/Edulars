@@ -16,10 +16,24 @@
 *.p12
 *.pfx
 *.crt
+*.cer
+*.der
+*.asc
+*.gpg
+*.age
+*.jks
+*.keystore
+*.mobileprovision
+id_rsa
+id_ed25519
 secrets/
 credentials/
 **/secrets/
 **/credentials/
+private-documents/
+private-data/
+school-records/
+student-records/
 
 # Logs and runtime files
 logs/
@@ -62,3 +76,10 @@ Thumbs.db
 *.tmp
 *.temp
 *.swp
+*.bak
+*.backup
+*.dump
+*.orig
+*-dump.sql
+*_dump.sql
+backup.sql
