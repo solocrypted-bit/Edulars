@@ -1,0 +1,162 @@
+<div id="authExperience" class="fixed inset-0 z-50 overflow-y-auto bg-gradient-to-b from-emerald-50 via-white to-emerald-100 text-slate-900">
+    <div class="auth-glow auth-glow-one" aria-hidden="true"></div>
+    <div class="auth-glow auth-glow-two" aria-hidden="true"></div>
+    <div class="auth-walkers" aria-hidden="true"><div class="walker-track"></div></div>
+
+    <header id="landingNav" class="landing-nav fixed left-0 right-0 top-0 z-[70]">
+        <nav class="mx-auto flex h-[72px] w-full max-w-7xl items-center justify-between px-5 sm:px-10 lg:px-16" aria-label="Landing page navigation">
+            <button type="button" onclick="showLandingSection('welcomeScreen')" class="nav-brand inline-flex items-center gap-3" aria-label="bloomEd home">
+                <span class="flex h-11 w-11 items-center justify-center rounded-xl border border-primary-200 bg-primary-600 text-lg font-extrabold text-white shadow-[0_10px_24px_-12px_rgba(22,163,74,.8)]">E</span>
+                <span class="text-xl font-extrabold tracking-tight text-slate-900">bloomEd</span>
+            </button>
+
+            <div class="hidden items-center gap-7 lg:flex">
+                <button type="button" onclick="showLandingSection('welcomeScreen')" class="nav-link">Home</button>
+                <button type="button" onclick="showLandingSection('aboutSection')" class="nav-link">About</button>
+                <button type="button" onclick="showLandingSection('contactSection')" class="nav-link">Contact</button>
+                <button type="button" onclick="showLandingSection('reviewsSection')" class="nav-link">Reviews</button>
+                <span class="h-6 w-px bg-slate-200" aria-hidden="true"></span>
+                <button type="button" onclick="showLoginScreen()" class="nav-link">Login</button>
+                <button type="button" onclick="showLandingSection('contactSection')" class="nav-signup rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-bold text-white shadow-[0_10px_24px_-12px_rgba(22,163,74,.8)] transition hover:-translate-y-0.5 hover:bg-primary-700 focus:outline-none focus:ring-4 focus:ring-primary-100">Sign up</button>
+            </div>
+
+            <button id="mobileNavButton" type="button" onclick="toggleMobileNav()" class="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm lg:hidden" aria-controls="mobileNavMenu" aria-expanded="false" aria-label="Open navigation menu">
+                <i id="mobileNavIcon" class="fas fa-bars" aria-hidden="true"></i>
+            </button>
+        </nav>
+
+        <div id="mobileNavMenu" class="mobile-nav-menu hidden border-t border-slate-100 bg-white/95 px-5 py-4 backdrop-blur-xl lg:hidden">
+            <div class="mx-auto grid max-w-7xl gap-1">
+                <button type="button" onclick="showLandingSection('welcomeScreen')" class="nav-link-mobile">Home</button>
+                <button type="button" onclick="showLandingSection('aboutSection')" class="nav-link-mobile">About</button>
+                <button type="button" onclick="showLandingSection('contactSection')" class="nav-link-mobile">Contact</button>
+                <button type="button" onclick="showLandingSection('reviewsSection')" class="nav-link-mobile">Reviews</button>
+                <button type="button" onclick="showLoginScreen()" class="nav-link-mobile">Login</button>
+                <button type="button" onclick="showLandingSection('contactSection')" class="mt-2 rounded-xl bg-primary-600 px-4 py-3 text-left text-sm font-bold text-white">Sign up</button>
+            </div>
+        </div>
+    </header>
+
+    <section id="welcomeScreen" class="auth-screen relative z-10 flex min-h-full items-center overflow-hidden px-5 pb-10 pt-28 sm:px-10 sm:pt-32 lg:px-16" aria-labelledby="welcomeTitle">
+        <div class="mx-auto grid w-full max-w-7xl items-center gap-12 lg:grid-cols-[1.05fr_0.95fr]">
+            <div class="relative z-10 max-w-2xl">
+                <h1 id="welcomeTitle" class="text-5xl font-extrabold leading-[1.08] tracking-tight text-slate-900 sm:text-6xl lg:text-7xl">
+                    <span class="auth-welcome-line block">Welcome to <span class="bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-500 bg-clip-text text-transparent">bloomEd</span></span>
+                    <span class="auth-school-line mt-3 block text-2xl font-semibold text-slate-600 sm:text-4xl">School Management System</span>
+                </h1>
+                <p class="auth-tagline mt-6 max-w-xl text-lg leading-8 text-slate-600 sm:text-xl">Education made smarter.</p>
+                <div class="auth-actions mt-10 flex flex-col gap-3 sm:flex-row">
+                    <button type="button" onclick="showLoginScreen()" class="inline-flex items-center justify-center gap-3 rounded-xl bg-emerald-600 px-7 py-4 font-bold text-white shadow-[0_14px_34px_-12px_rgba(16,163,74,.7)] transition hover:-translate-y-0.5 hover:bg-emerald-700 focus:outline-none focus:ring-4 focus:ring-emerald-200">
+                        <i class="fas fa-arrow-right-to-bracket" aria-hidden="true"></i> Sign in
+                    </button>
+                </div>
+                <p class="auth-note mt-10 text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">One connected place for your school community</p>
+            </div>
+
+            <div class="auth-art relative mx-auto hidden h-[510px] w-full max-w-[570px] lg:block" aria-hidden="true">
+                <div class="auth-orbit orbit-one"></div>
+                <div class="auth-orbit orbit-two"></div>
+                <div class="auth-chalkboard">
+                    <div class="chalkboard-top"><span></span><span></span><span></span></div>
+                    <div class="chalkboard-content">
+                        <div class="chalk-label">TODAY'S LESSON</div>
+                        <div class="chalk-rule"></div>
+                        <div class="chalk-line long"></div>
+                        <div class="chalk-line medium"></div>
+                        <div class="chalk-equation">A + curiosity = <b>possibility</b></div>
+                        <div class="chalk-doodle"><i class="fas fa-atom"></i><span>learn • grow • thrive</span></div>
+                    </div>
+                    <div class="chalk-tray"><span class="chalk-piece"></span><span class="chalk-piece chalk-pink"></span><span class="chalk-eraser"></span></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div id="landingSections">
+        <section id="aboutSection" class="landing-section relative z-10 mx-auto max-w-7xl scroll-mt-24 px-5 py-20 sm:px-10 lg:px-16">
+            <div class="rounded-3xl border border-primary-100 bg-white/80 p-8 shadow-[0_24px_70px_-45px_rgba(15,23,42,.35)] backdrop-blur-xl sm:p-10">
+                <p class="text-xs font-bold uppercase tracking-[.22em] text-primary-600">About bloomEd</p>
+                <h2 class="mt-3 text-3xl font-extrabold text-slate-900">One connected school workspace</h2>
+                <p class="mt-4 max-w-3xl text-base leading-8 text-slate-600">bloomEd brings administration, learning, attendance, assignments, finance, reports, and school communication into one organized platform.</p>
+            </div>
+        </section>
+
+        <section id="reviewsSection" class="landing-section relative z-10 mx-auto max-w-7xl scroll-mt-24 px-5 py-20 sm:px-10 lg:px-16">
+            <div class="rounded-3xl border border-primary-100 bg-primary-50/60 p-8 backdrop-blur-xl sm:p-10">
+                <p class="text-xs font-bold uppercase tracking-[.22em] text-primary-600">Reviews</p>
+                <h2 class="mt-3 text-3xl font-extrabold text-slate-900">Built for the school community</h2>
+                <p class="mt-4 max-w-3xl text-base leading-8 text-slate-600">School leaders, teachers, students, and parents can work from a shared, clear, and accessible experience.</p>
+            </div>
+        </section>
+
+        <section id="contactSection" class="landing-section relative z-10 mx-auto max-w-7xl scroll-mt-24 px-5 py-20 sm:px-10 lg:px-16">
+            <div class="rounded-3xl border border-primary-100 bg-white/80 p-8 shadow-[0_24px_70px_-45px_rgba(15,23,42,.35)] backdrop-blur-xl sm:p-10">
+                <p class="text-xs font-bold uppercase tracking-[.22em] text-primary-600">Contact & registration</p>
+                <h2 class="mt-3 text-3xl font-extrabold text-slate-900">Bring your school to bloomEd</h2>
+                <p class="mt-4 max-w-3xl text-base leading-8 text-slate-600">School registrations are created by an authorized bloomEd developer. Use developer access if you manage platform registrations.</p>
+                <a href="super-admin.html" class="nav-signup mt-6 inline-flex rounded-xl bg-primary-600 px-5 py-3 text-sm font-bold text-white shadow-[0_10px_24px_-12px_rgba(22,163,74,.8)] transition hover:-translate-y-0.5 hover:bg-primary-700 focus:outline-none focus:ring-4 focus:ring-primary-100">Developer access</a>
+            </div>
+        </section>
+    </div>
+
+    <section id="loginScreen" class="auth-screen hidden relative z-10 flex min-h-full items-center justify-center px-4 py-16">
+        <div class="auth-card w-full max-w-md rounded-3xl border border-emerald-100 bg-white/85 p-7 shadow-[0_30px_80px_-40px_rgba(15,23,42,.45)] backdrop-blur-xl sm:p-9">
+            <button type="button" onclick="showWelcomeScreen()" class="mb-7 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-emerald-700">
+                <i class="fas fa-arrow-left" aria-hidden="true"></i> Welcome
+            </button>
+            <div class="mb-8 text-center">
+                <div class="mx-auto mb-4 flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-emerald-100 bg-white p-2 shadow-lg">
+                    <img id="schoolLogo" class="hidden h-full w-full object-contain" alt="School logo">
+                    <span id="schoolLogoPlaceholder" class="text-xs font-semibold uppercase tracking-wide text-emerald-700">School logo</span>
+                </div>
+                <h2 id="loginSchoolName" class="text-2xl font-bold text-slate-900">Your school</h2>
+                <p class="mt-1 text-sm text-slate-500">Sign in to your school workspace</p>
+            </div>
+            <div class="mb-5 space-y-2">
+                <div class="grid grid-cols-2 gap-2 rounded-xl bg-emerald-50 p-1" role="group" aria-label="Sign-in type">
+                    <button id="loginAdminOption" type="button" onclick="setLoginMode('admin')" class="rounded-lg bg-white px-3 py-2.5 text-sm font-bold text-emerald-700 transition" aria-pressed="true">Administrator</button>
+                    <button id="loginTeacherOption" type="button" onclick="setLoginMode('teacher')" class="rounded-lg px-3 py-2.5 text-sm font-semibold text-slate-500 transition hover:text-slate-700" aria-pressed="false">Teacher</button>
+                </div>
+                <label for="loginOtherRole" class="sr-only">Other sign-in options</label>
+                <select id="loginOtherRole" onchange="if (this.value) setLoginMode(this.value)" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-600 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
+                    <option value="">More sign-in options</option>
+                    <option value="student">Student</option>
+                    <option value="parent">Parent</option>
+                </select>
+            </div>
+            <form id="loginForm" class="space-y-4">
+                <div id="loginAdminFields" class="space-y-4">
+                    <div>
+                        <label for="loginEmail" class="mb-1.5 block text-sm font-medium text-slate-700">Administrator email</label>
+                        <input type="email" id="loginEmail" autocomplete="username" required class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
+                    </div>
+                    <div>
+                        <label for="loginSchoolId" class="mb-1.5 block text-sm font-medium text-slate-700">School ID</label>
+                        <input id="loginSchoolId" autocomplete="organization" required class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" placeholder="e.g. ABC-1234ABCD">
+                    </div>
+                    <div>
+                        <label for="loginAdminId" class="mb-1.5 block text-sm font-medium text-slate-700">Administrator ID</label>
+                        <input id="loginAdminId" autocomplete="username" required class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" placeholder="e.g. ABC-1234ABCD">
+                    </div>
+                </div>
+                <div id="loginCommunityFields" class="hidden">
+                    <label for="loginCommunitySchoolId" class="mb-1.5 block text-sm font-medium text-slate-700">School ID</label>
+                    <input id="loginCommunitySchoolId" autocomplete="organization" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" placeholder="Enter your school ID">
+                </div>
+                <div>
+                    <label id="loginPasswordLabel" for="loginPassword" class="mb-1.5 block text-sm font-medium text-slate-700">Password</label>
+                    <div class="flex overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-100">
+                        <input type="password" id="loginPassword" data-password-toggle-managed="true" autocomplete="current-password" required class="min-w-0 flex-1 bg-transparent px-4 py-3 text-slate-900 outline-none placeholder:text-slate-400">
+                        <button id="loginPasswordToggle" type="button" onclick="toggleLoginPassword()" class="px-4 text-slate-400 transition hover:text-emerald-700" aria-label="Show password" aria-pressed="false"><i id="loginPasswordToggleIcon" class="fas fa-eye" aria-hidden="true"></i></button>
+                    </div>
+                </div>
+                <button id="loginSubmit" type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3.5 font-bold text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-70">
+                    <i class="fas fa-sign-in-alt" aria-hidden="true"></i> Sign in
+                </button>
+                <p id="loginError" class="hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert"></p>
+            </form>
+            <p id="loginHelpText" class="mt-6 text-center text-xs leading-5 text-slate-500">Use your email, school ID, administrator ID, and password.</p>
+        </div>
+    </section>
+    <a href="super-admin.html" class="fixed bottom-3 right-4 z-[60] rounded-md px-2 py-1 text-[10px] font-medium text-slate-400 transition hover:text-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-300">Developer access</a>
+</div>

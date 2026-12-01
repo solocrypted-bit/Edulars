@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>bloomEd - School Management System</title>
+    <link rel="stylesheet" href="assets/bloomEd.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Runs before first paint. The welcome screen's walking-students loop is
+        // paused while the tab is in the background so it never burns battery
+        // off-screen (the rule lives in <style>).
+        document.addEventListener('visibilitychange', function () {
+            document.documentElement.classList.toggle('tab-hidden', document.hidden);
+        });
+    </script>
+    <style>
+        :root {
+            --school-primary-50: 240 253 244;
+            --school-primary-100: 220 252 231;
+            --school-primary-200: 187 247 208;
+            --school-primary-300: 134 239 172;
+            --school-primary-400: 74 222 128;
+            --school-primary-500: 34 197 94;
+            --school-primary-600: 22 163 74;
+            --school-primary-700: 21 128 61;
+            --school-primary-800: 22 101 52;
+            --school-primary-900: 20 83 45;
+        }
+        * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        .glass { background: rgba(255,255,255,0.85); backdrop-filter: blur(12px); }
+        .sidebar-item { transition: all 0.2s; }
+        .sidebar-item:hover, .sidebar-item.active { background: rgb(var(--school-primary-600) / 0.1); color: rgb(var(--school-primary-600)); border-right: 3px solid rgb(var(--school-primary-600)); }
+        .card-hover { transition: all 0.3s; }
+        .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 40px -10px rgba(0,0,0,0.1); }
+        .fade-in { animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .slide-in { animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn { from { transform: translateX(-20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .modal-overlay { background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); }
+        .table-row { transition: background 0.2s; }
+        .table-row:hover { background: #f8fafc; }
+        .lesson-plan-content table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; }
+        .lesson-plan-content th, .lesson-plan-content td { min-width: 3rem; border: 1px solid #94a3b8; padding: 0.5rem; text-align: left; vertical-align: top; }
+        .lesson-plan-content th { background: #f1f5f9; font-weight: 600; }
+        .lesson-plan-content p { margin: 0.55rem 0; }
+        .lesson-plan-content ul, .lesson-plan-content ol { margin: 0.5rem 0; padding-left: 1.75rem; }
+        .lesson-plan-content ul { list-style: disc; }
+        .lesson-plan-content ol { list-style: decimal; }
+        .auth-screen { isolation: isolate; }
+        /* Same chrome as the app topbar (white + slate-200 border), softened
+           with the faint white-to-slate-50 wash the main page uses. */
+        .landing-nav { border-bottom: 1px solid #e2e8f0; background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%); }
+        .nav-brand { position: relative; }
+        .nav-link { position: relative; padding: 1.55rem 0 1.35rem; border: 0; background: transparent; color: #475569; font-size: .875rem; font-weight: 700; transition: color .22s ease; }
+        .nav-link::after { content: ""; position: absolute; bottom: .78rem; left: 0; width: 100%; height: 2px; border-radius: 9999px; background: rgb(var(--school-primary-600)); transform: scaleX(0); transform-origin: left; transition: transform .28s cubic-bezier(.22,1,.36,1); }
+        .nav-link:hover, .nav-link:focus-visible { color: rgb(var(--school-primary-700)); }
+        .nav-link:hover::after, .nav-link:focus-visible::after { transform: scaleX(1); }
+        .nav-link:focus-visible, .nav-signup:focus-visible, .nav-link-mobile:focus-visible { outline: 3px solid rgb(var(--school-primary-200)); outline-offset: 3px; }
+        .nav-link-mobile { position: relative; width: 100%; border: 0; border-bottom: 1px solid #f1f5f9; background: transparent; padding: .85rem .25rem; text-align: left; color: #475569; font-size: .875rem; font-weight: 700; }
+        .nav-link-mobile::after { content: ""; position: absolute; bottom: 0; left: 0; width: 100%; height: 2px; background: rgb(var(--school-primary-600)); transform: scaleX(0); transform-origin: left; transition: transform .28s cubic-bezier(.22,1,.36,1); }
+        .nav-link-mobile:hover, .nav-link-mobile:focus-visible { color: rgb(var(--school-primary-700)); }
+        .nav-link-mobile:hover::after, .nav-link-mobile:focus-visible::after { transform: scaleX(1); }
+        .landing-section { scroll-behavior: smooth; }
+        /* Soft static colour washes. Kept still on purpose: animating a 28rem
+           element that carries a blur forces a full re-rasterisation every
+           frame, which was the single most expensive thing on this screen. */
+        .auth-glow { position: absolute; z-index: 0; width: 28rem; height: 28rem; border-radius: 9999px; filter: blur(90px); opacity: .45; pointer-events: none; }
+        .auth-glow-one { top: -12rem; left: 12%; background: #a7f3d0; }
+        .auth-glow-two { right: -13rem; bottom: -13rem; background: #ddd6fe; }
+        /* Walking students. The track slides a full half-width and restarts, and
+           every figure carries a little flourish of its own. All of it is
+           transform-only, so the band stays on the compositor thread — no blur,
+           no filter, nothing that forces a re-rasterisation per frame. */
+        .auth-walkers { position: absolute; z-index: 0; right: 0; bottom: 0; left: 0; height: 210px; overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(180deg, transparent, #000 20%, #000); mask-image: linear-gradient(180deg, transparent, #000 20%, #000); }
+        .auth-walkers::before { content: ""; position: absolute; bottom: -60px; left: 50%; width: 72%; height: 220px; transform: translateX(-50%); background: radial-gradient(closest-side, rgb(var(--school-primary-300) / .3), transparent); }
+        .auth-walkers::after { content: ""; position: absolute; right: 0; bottom: 46px; left: 0; height: 2px; background: linear-gradient(90deg, transparent, rgb(var(--school-primary-500) / .45) 18%, rgb(var(--school-primary-500) / .45) 82%, transparent); }
+        .walker-track { position: absolute; bottom: 48px; left: 0; display: flex; align-items: flex-end; width: max-content; animation: walkAcross 60s linear infinite; }
+        .walker { display: flex; align-items: flex-end; margin-right: 5.5rem; transform-origin: 50% 100%; color: rgb(var(--school-primary-500) / .6); }
+        .walker i { font-size: 2.6rem; line-height: 1; }
+        .walker.tall i { font-size: 3.2rem; }
+        .walker.short i { font-size: 2rem; }
+        .walker.teal { color: rgb(13 148 136 / .5); }
+        .walker.deep { color: rgb(var(--school-primary-700) / .45); }
+        /* Each figure's own move: the graduate (mortarboard) looks left and
+           right, the front-facing figure jumps, the child and the walker walk,
+           the runner runs. Delays are staggered from JS so they never line up. */
+        .walker.look { animation: walkerLook 2.6s ease-in-out infinite; }
+        .walker.jump { animation: walkerJump 1.5s cubic-bezier(.32,0,.36,1) infinite; }
+        .walker.walk { animation: walkerWalk .95s ease-in-out infinite; }
+        .walker.run { animation: walkerRun .55s ease-in-out infinite; }
+        @keyframes walkAcross { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+        @keyframes walkerLook { 0%, 100% { transform: translateX(-4px) rotate(-7deg); } 50% { transform: translateX(4px) rotate(7deg); } }
+        @keyframes walkerJump { 0%, 100% { transform: translateY(0) scaleY(1); } 15% { transform: translateY(-1px) scaleY(.94); } 45% { transform: translateY(-18px) scaleY(1.03); } 78% { transform: translateY(0) scaleY(.98); } }
+        @keyframes walkerWalk { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-5px) rotate(2deg); } }
+        @keyframes walkerRun { 0%, 100% { transform: translateX(-3px) translateY(0) rotate(-3deg); } 50% { transform: translateX(3px) translateY(-8px) rotate(3deg); } }
+        /* One smooth entrance for the welcome text, the note, the button and the
+           sign-in card. These are plain transitions — no keyframes — replayed by
+           toggling .auth-ready on #authExperience. */
+        .auth-welcome-line, .auth-school-line, .auth-tagline, .auth-note, .auth-actions, .auth-card {
+            opacity: 0;
+            transform: translateY(24px);
+            transition: opacity .9s cubic-bezier(.22,1,.36,1), transform .9s cubic-bezier(.22,1,.36,1);
+        }
+        .auth-ready .auth-card { transition-delay: .16s; }
+        .auth-ready .auth-welcome-line { transition-delay: .22s; }
+        .auth-ready .auth-school-line { transition-delay: .34s; }
+        .auth-ready .auth-tagline { transition-delay: .46s; }
+        .auth-ready .auth-actions { transition-delay: .58s; }
+        .auth-ready .auth-note { transition-delay: .70s; }
+        .auth-ready .auth-welcome-line,
+        .auth-ready .auth-school-line,
+        .auth-ready .auth-tagline,
+        .auth-ready .auth-note,
+        .auth-ready .auth-actions,
+        .auth-ready .auth-card { opacity: 1; transform: none; }
+        .auth-art { perspective: 1000px; }
+        .auth-chalkboard { position: absolute; top: 76px; left: 50%; width: min(390px, 76%); height: 310px; transform: translateX(-50%) rotateY(-8deg) rotateX(2deg); border: 12px solid #7c5134; border-radius: 13px; background: linear-gradient(145deg,#193a35,#102b29 70%,#1d403a); box-shadow: 0 34px 70px -24px rgba(0,0,0,.8), inset 0 0 35px rgba(0,0,0,.3); }
+        .chalkboard-top { position: absolute; top: -12px; left: -12px; right: -12px; height: 15px; border-radius: 8px 8px 0 0; background: linear-gradient(90deg,#95633e,#bd8b5d,#7c5134); }
+        .chalkboard-top span { position: absolute; top: 5px; width: 4px; height: 4px; border-radius: 50%; background: #e8c99e; }
+        .chalkboard-top span:first-child { left: 10px; } .chalkboard-top span:nth-child(2) { right: 10px; }
+        .chalkboard-content { padding: 38px 28px 20px; color: #e6f4e9; }
+        .chalk-label { color: #b7d7c4; font-size: 10px; letter-spacing: .24em; font-weight: 700; }
+        .chalk-rule { width: 50px; height: 2px; margin: 12px 0 19px; background: #e8b979; }
+        .chalk-line { height: 5px; margin: 11px 0; border-radius: 99px; background: rgba(232,244,233,.65); transform: rotate(-1deg); }
+        .chalk-line.long { width: 73%; } .chalk-line.medium { width: 52%; opacity: .52; }
+        .chalk-equation { margin-top: 21px; color: #ffd58a; font-family: Georgia,serif; font-size: 20px; font-style: italic; transform: rotate(-2deg); }
+        .chalk-equation b { color: #c9f3dc; font-weight: 500; }
+        .chalk-doodle { display: flex; align-items: center; gap: 9px; margin-top: 18px; color: #a7d8c3; font-size: 11px; letter-spacing: .12em; }
+        .chalk-doodle i { font-size: 15px; }
+        .chalk-tray { position: absolute; right: 10%; bottom: -18px; left: 10%; display: flex; align-items: center; gap: 12px; height: 14px; padding: 0 12px; border-radius: 0 0 6px 6px; background: linear-gradient(180deg,#bd8a58,#805434); }
+        .chalk-piece { width: 24px; height: 5px; border-radius: 5px; background: #f1eee0; transform: rotate(-7deg); }
+        .chalk-pink { background: #e8a4b7; transform: rotate(5deg); }
+        .chalk-eraser { width: 23px; height: 9px; margin-left: auto; border-radius: 3px; background: #c5b7a3; box-shadow: inset 0 -3px #8f806d; }
+        .auth-orbit { position: absolute; top: 50%; left: 50%; width: 480px; height: 370px; border: 1px solid rgba(22,163,74,.18); border-radius: 50%; transform: translate(-50%,-50%) rotate(-22deg); }
+        .orbit-two { width: 520px; height: 300px; border-color: rgba(196,181,253,.14); transform: translate(-50%,-50%) rotate(34deg); }
+        /* The walk pauses while the tab is in the background. */
+        html.tab-hidden .walker-track { animation-play-state: paused; }
+        /* Slack for anyone who asked the OS for less motion. */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+            .auth-welcome-line, .auth-school-line, .auth-tagline, .auth-note, .auth-actions, .auth-card { opacity: 1 !important; transform: none !important; transition-delay: 0s !important; }
+        }
+    </style>
+    <script defer src="js/image-optimization.js"></script>
+    <script defer src="js/data.js"></script>
+    <script defer src="main.js"></script>
+    <script defer src="js/password-toggle.js"></script>
+    <script defer src="js/login.js"></script>
+    <script defer src="js/topbar.js"></script>
+    <script defer src="js/sidebar.js"></script>
+    <script defer src="js/navigation.js"></script>
+    <script defer src="js/pages/dashboard.js"></script>
+    <script defer src="js/pages/lesson-note.js"></script>
+    <script defer src="js/pages/attendance.js"></script>
+    <script defer src="js/pages/assignments.js"></script>
+    <script defer src="js/pages/student-assignments.js"></script>
+    <script defer src="js/pages/reports.js"></script>
+    <script defer src="js/pages/directory.js"></script>
+    <script defer src="js/pages/academics.js"></script>
+    <script defer src="js/pages/finance.js"></script>
+    <script defer src="js/pages/school-life.js"></script>
+    <script defer src="js/report-modal.js"></script>
+    <script defer src="js/toast.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+    <div id="loginComponent"></div>
+    <div id="mainApp" class="hidden">
+        <div id="topbarComponent"></div>
+        <div id="sidebarComponent"></div>
+        <div id="mainContentComponent"></div>
+        <div id="reportModalComponent"></div>
+        <div id="toastComponent"></div>
+    </div>
+</body>
+</html>
