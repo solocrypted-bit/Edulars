@@ -30,7 +30,7 @@ use Live Server.
 
 The frontend defaults to the local API when opened from `localhost` or
 `127.0.0.1`. When deployed, it uses the Render service URL
-`https://edulars-api.onrender.com/api`. If the service uses a custom URL, set
+`https://bloomed-backend.onrender.com/api`. If the service uses a custom URL, set
 `window.bloomEd_API_URL` before `js/data.js` loads in `main.html`, for example:
 
 ```html
@@ -63,9 +63,9 @@ config's `safelist`.
 
 ### Deploy the static frontend
 
-The `bloomEd-frontend/` folder is the complete static frontend; it has no server-side
-runtime and its stylesheet is pre-built and committed. Deploy that folder to a
-static host and serve `main.html` as the site entry point. Keep the
+This folder is the complete static frontend; it has no server-side runtime and
+its stylesheet is pre-built and committed. Deploy it to Vercel with this folder
+as the project root. `vercel.json` rewrites the site root to `main.html`. Keep the
 `components/` and `js/` folders at their existing relative paths. The API
 remains a separate service for sign-in and
 school data. Set `window.bloomEd_API_URL` before `js/data.js` loads when using
@@ -85,6 +85,9 @@ the backend's privately configured `SUPER_ADMIN_EMAIL` and
 school administrator. The console generates the school ID and administrator
 ID, marks the school and administrator verified and active, and provides
 school suspension, administrator activation/deactivation, and password reset.
+Super-admins can search a school's teacher profiles and login accounts by email,
+review saved details, reactivate a teacher account, or create a missing teacher
+profile for a matching teacher login. Recovery does not change the password.
 The URL is not secret; access is enforced by the API.
 
 Administrators can create classes, teacher accounts, and student records in

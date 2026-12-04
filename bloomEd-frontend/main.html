@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="assets/bloomEd.css">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" integrity="sha384-vsrfeLOOY6KuIYKDlmVH5UiBmgIdB1oEf7p01YgWHuqmOHfZr374+odEv96n9tNC" crossorigin="anonymous"></script>
     <script>
         // Runs before first paint. The welcome screen's walking-students loop is
         // paused while the tab is in the background so it never burns battery
@@ -53,6 +53,27 @@
         .lesson-plan-content ul { list-style: disc; }
         .lesson-plan-content ol { list-style: decimal; }
         .auth-screen { isolation: isolate; }
+        @media (max-height: 900px) {
+            #loginScreen { align-items: center; padding-top: .5rem; padding-bottom: .5rem; }
+            #loginScreen .auth-card { padding: .5rem; }
+            #loginScreen .auth-card > button:first-child { margin-bottom: .375rem; }
+            #loginScreen .auth-card > div:nth-child(2) { margin-bottom: .375rem; }
+            #loginScreen #schoolLogoContainer { width: 2rem; height: 2rem; margin-bottom: .5rem; }
+            #loginScreen #loginSchoolName { font-size: 1.25rem; line-height: 1.5rem; }
+            #loginScreen .auth-card > div:nth-child(2) p { font-size: .8125rem; line-height: 1.125rem; }
+            #loginScreen .auth-card > div:nth-child(3) { margin-bottom: .375rem; }
+            #loginScreen .auth-card > div:nth-child(3),
+            #loginScreen #loginForm,
+            #loginScreen #loginHelpText { padding-right: .5rem; padding-left: .5rem; }
+            #loginScreen .auth-card > div:nth-child(3) > div:first-child button { padding-top: .3rem; padding-bottom: .3rem; }
+            #loginScreen #loginOtherRole { padding-top: .3rem; padding-bottom: .3rem; }
+            #loginScreen #loginForm.space-y-4 > :not([hidden]) ~ :not([hidden]),
+            #loginScreen #loginAdminFields.space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: .375rem; }
+            #loginScreen #loginForm label { margin-bottom: .125rem; font-size: .8125rem; line-height: 1.125rem; }
+            #loginScreen #loginForm input { padding-top: .3rem; padding-bottom: .3rem; }
+            #loginScreen #loginSubmit { padding-top: .375rem; padding-bottom: .375rem; }
+            #loginScreen #loginHelpText { margin-top: .25rem; line-height: 1rem; }
+        }
         /* Same chrome as the app topbar (white + slate-200 border), softened
            with the faint white-to-slate-50 wash the main page uses. */
         .landing-nav { border-bottom: 1px solid #e2e8f0; background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%); }

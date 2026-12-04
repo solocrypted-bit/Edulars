@@ -1,9 +1,10 @@
+const { randomUUID } = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
 const { signToken, authenticate, authorize, asyncHandler } = require('../middleware/auth');
 const { mongoose } = require('../config/db');
-const { AdminRegistration, School, SchoolSettings, User } = require('../models');
+const { AdminRegistration, School, SchoolSettings, Teacher, User } = require('../models');
 const { createLoginId } = require('../services/login-credentials');
 const { tenantModels } = require('../services/tenant-models');
 const { runWithTenant } = require('../services/tenant-context');
@@ -21,6 +22,14 @@ function statusError(message, status) {
   const error = new Error(message);
   error.status = status;
   return error;
+}
+
+function normalizedEmail(value) {
+  const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    throw statusError('Enter a valid teacher email address.', 400);
+  }
+  return email;
 }
 
 function configuredCredentials() {
@@ -190,6 +199,176 @@ router.get('/schools', authenticate, authorize(['super_admin']), asyncHandler(as
       ).length,
       admins: admins.length
     }
+  });
+}));
+
+router.get('/schools/:schoolId/teachers', authenticate, authorize(['super_admin']), asyncHandler(async (req, res) => {
+  const email = normalizedEmail(req.query.email);
+  const school = await School.findOne({ id: req.params.schoolId }).select('id schoolName').lean();
+  if (!school) throw statusError('School was not found.', 404);
+
+  const teachers = await runWithTenant(school.id, async () => {
+    const accountByEmail = await User.findOne({ email }).select('id name email role status').lean();
+    const teacherFilter = accountByEmail
+      ? { $or: [{ email }, { userId: accountByEmail.id }] }
+      : { email };
+    const profiles = await Teacher.find(teacherFilter)
+      .select('id userId name email subject phone qualification experience classNames status createdAt updatedAt')
+      .sort({ createdAt: -1 })
+      .lean();
+    const linkedUserIds = [...new Set(profiles.map((teacher) => teacher.userId).filter(Boolean))];
+    const linkedUsers = linkedUserIds.length
+      ? await User.find({ id: { $in: linkedUserIds } }).select('id name email role status').lean()
+      : [];
+    const linkedUsersById = new Map(linkedUsers.map((user) => [user.id, user]));
+
+    if (!profiles.length) {
+      if (!accountByEmail) return [];
+      const isTeacherAccount = accountByEmail.role === 'teacher';
+      return [{
+        id: accountByEmail.id,
+        profileExists: false,
+        name: accountByEmail.name,
+        email: accountByEmail.email,
+        subject: '',
+        phone: '',
+        qualification: '',
+        experience: 0,
+        classNames: [],
+        status: 'missing',
+        accountStatus: accountByEmail.status,
+        recoverable: isTeacherAccount,
+        recoveryUnavailableReason: isTeacherAccount
+          ? ''
+          : `This email belongs to a ${accountByEmail.role} account in this school, not a teacher account.`
+      }];
+    }
+
+    return profiles.map((teacher) => {
+      const linkedUser = teacher.userId ? linkedUsersById.get(teacher.userId) : null;
+      const user = linkedUser || (teacher.email === email ? accountByEmail : null);
+      const accountEmailMatches = user?.role === 'teacher' && user.email === email;
+      const profileMatches = teacher.email === email || teacher.userId === user?.id;
+      const recoverable = Boolean(
+        accountEmailMatches &&
+        profileMatches &&
+        (teacher.status !== 'active' || user.status !== 'active')
+      );
+      let recoveryUnavailableReason = '';
+      if (accountByEmail && accountByEmail.role !== 'teacher') {
+        recoveryUnavailableReason = `This email belongs to a ${accountByEmail.role} account in this school, not a teacher account.`;
+      } else if (!accountEmailMatches) {
+        recoveryUnavailableReason = 'No matching teacher login account is linked to this profile.';
+      } else if (!recoverable) {
+        recoveryUnavailableReason = 'This teacher profile and login account are already active.';
+      }
+
+      return {
+        id: teacher.id,
+        profileExists: true,
+        name: teacher.name,
+        email: teacher.email,
+        subject: teacher.subject,
+        phone: teacher.phone,
+        qualification: teacher.qualification,
+        experience: teacher.experience,
+        classNames: teacher.classNames,
+        status: teacher.status,
+        accountStatus: user?.status || 'missing',
+        recoverable,
+        recoveryUnavailableReason,
+        createdAt: teacher.createdAt,
+        updatedAt: teacher.updatedAt
+      };
+    });
+  });
+
+  return res.json({ school: { id: school.id, schoolName: school.schoolName }, teachers });
+}));
+
+router.post('/schools/:schoolId/teachers/:teacherId/recover', authenticate, authorize(['super_admin']), asyncHandler(async (req, res) => {
+  const email = normalizedEmail(req.body?.email);
+  const school = await School.findOne({ id: req.params.schoolId }).select('id').lean();
+  if (!school) throw statusError('School was not found.', 404);
+
+  const session = await mongoose.startSession();
+  let recoveredTeacher;
+  let profileCreated = false;
+  try {
+    await session.withTransaction(async () => {
+      await runWithTenant(school.id, async () => {
+        let teacher = await Teacher.findOne({ id: req.params.teacherId }).session(session);
+        let user;
+        if (teacher) {
+          user = teacher.userId
+            ? await User.findOne({ id: teacher.userId }).session(session)
+            : await User.findOne({ email, role: 'teacher' }).session(session);
+          if (!user && teacher.email === email) {
+            user = await User.findOne({ email, role: 'teacher' }).session(session);
+          }
+          if (!user || user.role !== 'teacher' || user.email !== email ||
+              (teacher.email !== email && teacher.userId !== user.id)) {
+            throw statusError('No matching teacher login account is linked to this profile in this school.', 409);
+          }
+          if (teacher.status === 'active' && user.status === 'active') {
+            throw statusError('This teacher profile and login account are already active.', 409);
+          }
+        } else {
+          user = await User.findOne({
+            id: req.params.teacherId,
+            email,
+            role: 'teacher'
+          }).session(session);
+          if (!user) throw statusError('No teacher record linked to this email was found in this school.', 404);
+
+          teacher = await Teacher.findOne({ userId: user.id }).session(session);
+          if (!teacher) {
+            const [createdTeacher] = await Teacher.create([{
+              id: randomUUID(),
+              userId: user.id,
+              name: user.name,
+              email,
+              subject: 'Not provided',
+              phone: '',
+              qualification: '',
+              classNames: [],
+              status: 'active'
+            }], { session });
+            teacher = createdTeacher;
+            profileCreated = true;
+          }
+        }
+
+        const accountWasInactive = user.status !== 'active';
+        teacher.userId = user.id;
+        teacher.email = email;
+        teacher.status = 'active';
+        user.status = 'active';
+        if (accountWasInactive || !profileCreated) {
+          user.authVersion = (user.authVersion || 0) + 1;
+        }
+        await teacher.save({ session });
+        await user.save({ session });
+
+        recoveredTeacher = {
+          id: teacher.id,
+          name: teacher.name,
+          email: teacher.email,
+          status: teacher.status,
+          profileCreated
+        };
+      });
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return res.json({
+    message: profileCreated
+      ? 'Teacher profile created from the matching login account.'
+      : 'Teacher record and login account recovered.',
+    profileCreated,
+    teacher: recoveredTeacher
   });
 }));
 

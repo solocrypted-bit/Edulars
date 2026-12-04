@@ -1,6 +1,8 @@
 const SUPER_ADMIN_TOKEN_KEY = 'bloomEd.superAdminToken';
 const SUPER_ADMIN_API_URL = window.bloomEd_API_URL;
 let schoolRecords = [];
+let teacherRecoverySchool = null;
+let teacherRecoverySearchRequest = 0;
 
 function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, character => ({
@@ -59,6 +61,7 @@ async function apiRequest(path, options = {}) {
         if (response.status === 401 && path !== '/super-admin/login') {
             sessionStorage.removeItem(SUPER_ADMIN_TOKEN_KEY);
             closePasswordModal();
+            closeTeacherRecoveryModal();
             showLogin('Your session expired. Sign in again to continue.');
         }
         throw new Error(body?.message || `Request failed with HTTP ${response.status}.`);
@@ -94,33 +97,10 @@ function formatDate(value) {
         : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date);
 }
 
-function renderAdmin(admin, schoolId) {
-    const isActive = admin.status === 'active';
-    const verification = admin.emailVerified
-        ? '<span class="text-xs font-medium text-emerald-700">Email verified</span>'
-        : '<span class="text-xs font-medium text-amber-700">Email not verified</span>';
-    return `
-        <div class="flex min-w-[250px] items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
-            <div class="min-w-0">
-                <p class="truncate text-sm font-bold text-slate-800">${escapeHtml(admin.name)}</p>
-                <p class="truncate text-xs text-slate-500">${escapeHtml(admin.email)}</p>
-                <p class="mt-1 text-xs font-semibold text-slate-600">Administrator ID: ${escapeHtml(admin.id)}</p>
-                <div class="mt-1 flex items-center gap-2">${statusBadge(admin.status)}${verification}</div>
-            </div>
-            <div class="flex shrink-0 flex-col items-end gap-1">
-                <button type="button" class="focus-ring text-xs font-bold ${isActive ? 'text-rose-700 hover:text-rose-900' : 'text-emerald-700 hover:text-emerald-900'}" data-action="toggle-admin" data-school-id="${escapeHtml(schoolId)}" data-admin-id="${escapeHtml(admin.id)}" data-next-status="${isActive ? 'inactive' : 'active'}">${isActive ? 'Deactivate' : 'Activate'}</button>
-                <button type="button" class="focus-ring text-xs font-semibold text-primary-600 hover:text-primary-800" data-action="reset-password" data-school-id="${escapeHtml(schoolId)}" data-admin-id="${escapeHtml(admin.id)}" data-admin-name="${escapeHtml(admin.name)}">Reset password</button>
-            </div>
-        </div>`;
-}
-
 function schoolMatchesSearch(school, query) {
     const searchable = [
         school.id,
-        school.schoolName,
-        school.adminName,
-        school.adminEmail,
-        ...(school.admins || []).flatMap(admin => [admin.name, admin.email])
+        school.schoolName
     ].join(' ').toLowerCase();
     return searchable.includes(query);
 }
@@ -133,15 +113,42 @@ function renderSchools() {
         const verificationExpired = school.status === 'pending_email_verification' &&
             school.pendingExpiresAt && new Date(school.pendingExpiresAt).getTime() <= Date.now();
         const displayedStatus = verificationExpired ? 'pending_expired' : school.status;
-        const adminsMarkup = school.admins.length
-            ? school.admins.map(admin => renderAdmin(admin, school.id)).join('<div class="my-2 border-t border-slate-100"></div>')
-            : `<div class="py-2"><p class="text-sm font-bold text-slate-700">${escapeHtml(school.adminName || 'Administrator details pending')}</p><p class="text-xs text-slate-500">${escapeHtml(school.adminEmail || '')}</p><p class="mt-1 text-xs text-amber-700">Waiting for email verification</p></div>`;
+        const admins = school.admins || [];
+        const adminsMarkup = admins.length
+            ? `<p class="py-2 text-sm font-semibold text-slate-700">${admins.length} administrator ${admins.length === 1 ? 'account' : 'accounts'}</p>`
+            : '<p class="py-2 text-xs text-amber-700">Waiting for administrator verification</p>';
+        const administratorActions = admins.length
+            ? admins.map((admin, index) => {
+                const isActive = admin.status === 'active';
+                return `
+                    <div class="rounded-lg border border-slate-100 p-2">
+                        <p class="mb-1 px-2 text-xs font-semibold text-slate-500">Administrator account ${index + 1}</p>
+                        <div class="flex flex-col gap-1">
+                            <button type="button" class="focus-ring rounded-md px-2 py-1.5 text-left text-xs font-semibold ${isActive ? 'text-rose-700 hover:bg-rose-50' : 'text-emerald-700 hover:bg-emerald-50'}" data-action="toggle-admin" data-school-id="${escapeHtml(school.id)}" data-admin-id="${escapeHtml(admin.id)}" data-next-status="${isActive ? 'inactive' : 'active'}">${isActive ? 'Deactivate administrator' : 'Activate administrator'}</button>
+                            <button type="button" class="focus-ring rounded-md px-2 py-1.5 text-left text-xs font-semibold text-primary-700 transition hover:bg-primary-50" data-action="reset-password" data-school-id="${escapeHtml(school.id)}" data-admin-id="${escapeHtml(admin.id)}">Reset password</button>
+                        </div>
+                    </div>`;
+            }).join('')
+            : '<p class="px-2 py-1 text-xs text-slate-500">No administrator accounts are available yet.</p>';
         const schoolAction = `
-            <div class="flex flex-col items-start gap-2">
-                ${school.status === 'pending_email_verification'
-                    ? '<span class="text-xs text-slate-400">Available after verification</span>'
-                    : `<button type="button" class="focus-ring rounded-lg border px-3 py-2 text-xs font-bold transition ${school.status === 'active' ? 'border-rose-200 text-rose-700 hover:bg-rose-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'}" data-action="toggle-school" data-school-id="${escapeHtml(school.id)}" data-next-status="${school.status === 'active' ? 'suspended' : 'active'}">${school.status === 'active' ? 'Suspend school' : 'Activate school'}</button>`}
-                <button type="button" class="focus-ring rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50" data-action="delete-school" data-school-id="${escapeHtml(school.id)}" data-school-name="${escapeHtml(school.schoolName)}">Delete school</button>
+            <div class="flex flex-col items-start">
+                <button type="button" class="focus-ring flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-xl font-bold text-slate-600 transition hover:bg-slate-50" data-action="toggle-management-menu" aria-label="More management options for ${escapeHtml(school.schoolName)}" aria-expanded="false" title="More options">
+                    <span aria-hidden="true">&#8942;</span>
+                </button>
+                <div data-management-menu class="mt-2 hidden max-h-72 min-w-[220px] flex-col gap-3 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+                    <div class="flex flex-col gap-1">
+                        <p class="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">School</p>
+                        ${school.status === 'pending_email_verification'
+                            ? '<span class="px-2 py-1 text-xs text-slate-400">Available after verification</span>'
+                            : `<button type="button" class="focus-ring rounded-md px-2 py-1.5 text-left text-xs font-semibold text-primary-700 transition hover:bg-primary-50" data-action="recover-teacher" data-school-id="${escapeHtml(school.id)}" data-school-name="${escapeHtml(school.schoolName)}">Recover teacher</button>
+                        <button type="button" class="focus-ring rounded-md px-2 py-1.5 text-left text-xs font-semibold ${school.status === 'active' ? 'text-rose-700 hover:bg-rose-50' : 'text-emerald-700 hover:bg-emerald-50'}" data-action="toggle-school" data-school-id="${escapeHtml(school.id)}" data-next-status="${school.status === 'active' ? 'suspended' : 'active'}">${school.status === 'active' ? 'Suspend school' : 'Activate school'}</button>`}
+                        <button type="button" class="focus-ring rounded-md px-2 py-1.5 text-left text-xs font-semibold text-rose-700 transition hover:bg-rose-50" data-action="delete-school" data-school-id="${escapeHtml(school.id)}" data-school-name="${escapeHtml(school.schoolName)}">Delete school</button>
+                    </div>
+                    <div class="border-t border-slate-100 pt-2">
+                        <p class="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Administrators</p>
+                        <div class="flex flex-col gap-2">${administratorActions}</div>
+                    </div>
+                </div>
             </div>`;
         return `
             <tr class="align-top">
@@ -159,6 +166,14 @@ function renderSchools() {
     document.getElementById('schoolCount').textContent = query
         ? `${filtered.length} of ${schoolRecords.length} schools`
         : `${schoolRecords.length} ${schoolRecords.length === 1 ? 'school' : 'schools'} in the platform`;
+}
+
+function closeManagementMenus() {
+    document.querySelectorAll('[data-management-menu]').forEach(menu => {
+        menu.classList.add('hidden');
+        menu.parentElement.querySelector('[data-action="toggle-management-menu"]')
+            .setAttribute('aria-expanded', 'false');
+    });
 }
 
 async function loadDashboard() {
@@ -181,10 +196,152 @@ function closePasswordModal() {
     document.getElementById('passwordError').classList.add('hidden');
 }
 
+function closeTeacherRecoveryModal() {
+    teacherRecoverySearchRequest += 1;
+    teacherRecoverySchool = null;
+    const modal = document.getElementById('teacherRecoveryModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    document.getElementById('teacherRecoverySearchForm').reset();
+    document.getElementById('teacherRecoveryError').classList.add('hidden');
+    document.getElementById('teacherRecoveryResults').innerHTML =
+        '<p class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">Enter an email to search teacher profiles and login accounts linked to this school.</p>';
+}
+
+function openTeacherRecoveryModal(button) {
+    teacherRecoverySearchRequest += 1;
+    teacherRecoverySchool = {
+        id: button.dataset.schoolId,
+        name: button.dataset.schoolName
+    };
+    document.getElementById('teacherRecoverySchool').textContent =
+        `${teacherRecoverySchool.name} · ${teacherRecoverySchool.id}`;
+    document.getElementById('teacherRecoverySearchForm').reset();
+    document.getElementById('teacherRecoveryError').classList.add('hidden');
+    document.getElementById('teacherRecoveryResults').innerHTML =
+        '<p class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">Enter an email to search teacher profiles and login accounts linked to this school.</p>';
+    const modal = document.getElementById('teacherRecoveryModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    document.getElementById('teacherRecoveryEmail').focus();
+}
+
+function renderRecoverableTeachers(teachers) {
+    const results = document.getElementById('teacherRecoveryResults');
+    if (!teachers.length) {
+        results.innerHTML = '<p class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">No teacher profile or login account linked to this email was found in the selected school.</p>';
+        return;
+    }
+
+    results.innerHTML = teachers.map(teacher => {
+        const profileExists = teacher.profileExists !== false;
+        const canRecover = teacher.recoverable === true;
+        const classes = Array.isArray(teacher.classNames) && teacher.classNames.length
+            ? teacher.classNames.join(', ')
+            : 'None recorded';
+        const experience = Number.isFinite(teacher.experience) && teacher.experience > 0
+            ? `${teacher.experience} ${teacher.experience === 1 ? 'year' : 'years'}`
+            : 'Not provided';
+        return `
+            <article class="rounded-xl border border-slate-200 bg-white p-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h3 class="font-bold text-slate-900">${escapeHtml(teacher.name)}</h3>
+                        <p class="text-sm text-slate-600">${escapeHtml(teacher.email)}</p>
+                    </div>
+                    <span class="rounded-full px-2.5 py-1 text-xs font-bold ${profileExists ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-800'}">${profileExists ? `Profile ${escapeHtml(teacher.status || 'unknown')}` : 'Teacher profile missing'}</span>
+                </div>
+                <dl class="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                    <div><dt class="font-semibold text-slate-500">Subject</dt><dd class="mt-0.5 text-slate-800">${escapeHtml(teacher.subject || 'Not provided')}</dd></div>
+                    <div><dt class="font-semibold text-slate-500">Phone</dt><dd class="mt-0.5 text-slate-800">${escapeHtml(teacher.phone || 'Not provided')}</dd></div>
+                    <div><dt class="font-semibold text-slate-500">Qualification</dt><dd class="mt-0.5 text-slate-800">${escapeHtml(teacher.qualification || 'Not provided')}</dd></div>
+                    <div><dt class="font-semibold text-slate-500">Experience</dt><dd class="mt-0.5 text-slate-800">${escapeHtml(experience)}</dd></div>
+                    <div><dt class="font-semibold text-slate-500">Login account</dt><dd class="mt-0.5 text-slate-800">${escapeHtml(teacher.accountStatus || 'Unknown')}</dd></div>
+                    <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Classes</dt><dd class="mt-0.5 text-slate-800">${escapeHtml(classes)}</dd></div>
+                </dl>
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+                    ${canRecover ? '' : `<p class="text-sm text-slate-500">${escapeHtml(teacher.recoveryUnavailableReason || 'This record cannot be recovered.')}</p>`}
+                    <button type="button" class="focus-ring rounded-xl px-4 py-2 text-sm font-bold transition ${canRecover ? 'bg-primary-600 text-white hover:bg-primary-700' : 'cursor-not-allowed bg-slate-100 text-slate-400'}" data-action="recover-teacher-record" data-teacher-id="${escapeHtml(teacher.id)}" data-teacher-email="${escapeHtml(teacher.email)}" data-teacher-name="${escapeHtml(teacher.name)}" data-profile-exists="${profileExists}" ${canRecover ? '' : 'disabled'}>${profileExists ? 'Recover teacher' : 'Create teacher profile'}</button>
+                </div>
+            </article>`;
+    }).join('');
+}
+
+async function handleTeacherRecoverySearch(event) {
+    event.preventDefault();
+    if (!teacherRecoverySchool) return;
+
+    const school = teacherRecoverySchool;
+    const email = document.getElementById('teacherRecoveryEmail').value.trim().toLowerCase();
+    const errorElement = document.getElementById('teacherRecoveryError');
+    const searchButton = document.getElementById('searchRecoverableTeacher');
+    const requestId = ++teacherRecoverySearchRequest;
+    errorElement.classList.add('hidden');
+    searchButton.disabled = true;
+    document.getElementById('teacherRecoveryResults').innerHTML =
+        '<p class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">Searching school records linked to this email…</p>';
+    try {
+        const result = await apiRequest(
+            `/super-admin/schools/${encodeURIComponent(school.id)}/teachers?email=${encodeURIComponent(email)}`
+        );
+        if (requestId === teacherRecoverySearchRequest && teacherRecoverySchool?.id === school.id) {
+            renderRecoverableTeachers(result.teachers || []);
+        }
+    } catch (error) {
+        if (requestId === teacherRecoverySearchRequest && teacherRecoverySchool?.id === school.id) {
+            errorElement.textContent = error.message;
+            errorElement.classList.remove('hidden');
+            document.getElementById('teacherRecoveryResults').innerHTML = '';
+        }
+    } finally {
+        if (requestId === teacherRecoverySearchRequest) searchButton.disabled = false;
+    }
+}
+
+async function handleTeacherRecoveryResult(event) {
+    const button = event.target.closest('button[data-action="recover-teacher-record"]');
+    if (!button || !teacherRecoverySchool) return;
+    const profileExists = button.dataset.profileExists === 'true';
+    const action = profileExists
+        ? `Recover ${button.dataset.teacherName}'s existing teacher profile and login?`
+        : `Create a teacher profile for ${button.dataset.teacherName} using the matching school login account?`;
+    if (!window.confirm(action)) return;
+
+    const school = teacherRecoverySchool;
+    const errorElement = document.getElementById('teacherRecoveryError');
+    button.disabled = true;
+    errorElement.classList.add('hidden');
+    try {
+        const result = await apiRequest(
+            `/super-admin/schools/${encodeURIComponent(school.id)}/teachers/${encodeURIComponent(button.dataset.teacherId)}/recover`,
+            {
+                method: 'POST',
+                body: JSON.stringify({ email: button.dataset.teacherEmail })
+            }
+        );
+        closeTeacherRecoveryModal();
+        try {
+            await loadDashboard();
+            setNotice(result.profileCreated
+                ? `A teacher profile was created for ${button.dataset.teacherName} in ${school.name}.`
+                : `${button.dataset.teacherName}'s teacher profile and login were recovered for ${school.name}.`);
+        } catch (refreshError) {
+            setNotice(`Teacher recovery completed, but the school list could not be refreshed: ${refreshError.message}`, true);
+        }
+    } catch (error) {
+        if (!document.getElementById('teacherRecoveryModal').classList.contains('hidden')) {
+            errorElement.textContent = error.message;
+            errorElement.classList.remove('hidden');
+        }
+    } finally {
+        if (button.isConnected) button.disabled = false;
+    }
+}
+
 function openPasswordModal(button) {
     document.getElementById('passwordSchoolId').value = button.dataset.schoolId;
     document.getElementById('passwordAdminId').value = button.dataset.adminId;
-    document.getElementById('passwordModalAdmin').textContent = button.dataset.adminName;
+    document.getElementById('passwordModalAdmin').textContent = 'Selected administrator account';
     const modal = document.getElementById('passwordModal');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
@@ -260,6 +417,19 @@ async function handleCreateSchool(event) {
 async function handleTableAction(event) {
     const button = event.target.closest('button[data-action]');
     if (!button) return;
+    if (button.dataset.action === 'toggle-management-menu') {
+        const menu = button.parentElement.querySelector('[data-management-menu]');
+        const willOpen = menu.classList.contains('hidden');
+        closeManagementMenus();
+        menu.classList.toggle('hidden', !willOpen);
+        button.setAttribute('aria-expanded', String(willOpen));
+        return;
+    }
+    closeManagementMenus();
+    if (button.dataset.action === 'recover-teacher') {
+        openTeacherRecoveryModal(button);
+        return;
+    }
     if (button.dataset.action === 'delete-school' &&
         !window.confirm(`Permanently delete "${button.dataset.schoolName}" and all of its school records? This cannot be undone.`)) {
         return;
@@ -334,6 +504,14 @@ async function handlePasswordReset(event) {
 document.getElementById('loginForm').addEventListener('submit', handleLogin);
 document.getElementById('createSchoolForm').addEventListener('submit', handleCreateSchool);
 document.getElementById('schoolsTable').addEventListener('click', handleTableAction);
+document.addEventListener('click', event => {
+    if (!event.target.closest('[data-action="toggle-management-menu"], [data-management-menu]')) {
+        closeManagementMenus();
+    }
+});
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeManagementMenus();
+});
 document.getElementById('schoolSearch').addEventListener('input', renderSchools);
 document.getElementById('refreshButton').addEventListener('click', () => {
     loadDashboard().catch(error => setNotice(error.message, true));
@@ -347,6 +525,13 @@ document.getElementById('logoutButton').addEventListener('click', () => {
 document.getElementById('passwordForm').addEventListener('submit', handlePasswordReset);
 document.getElementById('closePasswordModal').addEventListener('click', closePasswordModal);
 document.getElementById('cancelPasswordReset').addEventListener('click', closePasswordModal);
+document.getElementById('teacherRecoverySearchForm').addEventListener('submit', handleTeacherRecoverySearch);
+document.getElementById('teacherRecoveryResults').addEventListener('click', handleTeacherRecoveryResult);
+document.getElementById('closeTeacherRecovery').addEventListener('click', closeTeacherRecoveryModal);
+document.getElementById('cancelTeacherRecovery').addEventListener('click', closeTeacherRecoveryModal);
+document.getElementById('teacherRecoveryModal').addEventListener('click', event => {
+    if (event.target.id === 'teacherRecoveryModal') closeTeacherRecoveryModal();
+});
 document.getElementById('passwordModal').addEventListener('click', event => {
     if (event.target.id === 'passwordModal') closePasswordModal();
 });
